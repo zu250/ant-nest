@@ -7,7 +7,7 @@ The schema version is tracked with ``PRAGMA user_version``.
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA_V1_SQL = """
 CREATE TABLE IF NOT EXISTS engine_leases (
@@ -231,7 +231,30 @@ CREATE INDEX IF NOT EXISTS idx_budget_reservations_status_expires
     ON budget_reservations(status, expires_at);
 """
 
+SCHEMA_V2_SQL = """
+ALTER TABLE artifacts ADD COLUMN summary TEXT;
+
+CREATE TABLE IF NOT EXISTS task_result_cache (
+    cache_key TEXT PRIMARY KEY,
+    task_key TEXT NOT NULL,
+    context_hash TEXT NOT NULL,
+    memory_context_json TEXT NOT NULL DEFAULT '[]',
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    prompt_version TEXT NOT NULL,
+    params_json TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    last_hit_at TEXT,
+    hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0)
+);
+CREATE INDEX IF NOT EXISTS idx_task_result_cache_expires
+    ON task_result_cache(expires_at);
+"""
+
 # version -> migration SQL script. Append new versions; never edit old migrations.
 MIGRATIONS: dict[int, str] = {
     1: SCHEMA_V1_SQL,
+    2: SCHEMA_V2_SQL,
 }

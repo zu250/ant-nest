@@ -97,6 +97,7 @@ class Artifact(AntModel):
     run_id: Identifier | None = None
     kind: ArtifactKind
     title: ShortText
+    summary: SummaryText | None = None
     media_type: MediaType = "text/markdown"
     status: ArtifactStatus = ArtifactStatus.DRAFT
     content: ArtifactContentText

@@ -528,6 +528,33 @@ async def test_duplicate_memory_notes_are_deduplicated(tmp_path: Path) -> None:
         await db.close()
 
 
+async def test_identical_validated_task_context_hits_result_cache(tmp_path: Path) -> None:
+    db, gateway, _, engine = await _make_engine(
+        tmp_path,
+        _single_task_plan(),
+        [_response(_worker_json("摘要", "缓存成果"))],
+    )
+    try:
+        first = await engine.run_goal(
+            GoalCreate(prompt="单任务目标", title="单任务目标", allow_cloud_workers=False)
+        )
+        second = await engine.run_goal(
+            GoalCreate(prompt="单任务目标", title="单任务目标", allow_cloud_workers=False)
+        )
+
+        assert first.goal.status is GoalStatus.COMPLETED
+        assert second.goal.status is GoalStatus.COMPLETED
+        assert len(gateway.calls) == 1
+        assert engine._cache_stores == 1
+        assert engine._cache_hits == 1
+        assert second.final_path is not None
+        assert second.final_path.read_text(encoding="utf-8") == "缓存成果"
+        artifacts = await ArtifactRepository(db).list_by_goal(first.goal.id)
+        assert next(a for a in artifacts if a.status is ArtifactStatus.ACCEPTED).summary == "摘要"
+    finally:
+        await db.close()
+
+
 async def test_worker_slot_is_released_while_validation_is_running(tmp_path: Path) -> None:
     db, gateway, queen, engine = await _make_engine(
         tmp_path,

@@ -25,6 +25,8 @@ from typing import Any, AsyncIterator, Callable, Sequence
 from uuid import uuid4
 
 from ant_nest.config import Settings
+from ant_nest.context.cache import CacheDescriptor, TaskResultCache
+from ant_nest.context.shared import materialize_shared_artifact
 from ant_nest.core.adaptive import AdaptiveConcurrency
 from ant_nest.core.control import cancel_goal
 from ant_nest.core.fast_path import should_use_direct_fast_path
@@ -103,6 +105,10 @@ class NestEngine:
         self._memory = MemoryRepository(db)
         self._validations = ValidationRepository(db)
         self._leases = EngineLeaseRepository(db)
+        self._task_cache = TaskResultCache(settings, db) if settings.task_cache_enabled else None
+        self._cache_hits = 0
+        self._cache_misses = 0
+        self._cache_stores = 0
         self._logger = get_logger("engine")
         self._pause_requests: dict[str, str] = {}
         self._lease_lost = asyncio.Event()
@@ -803,6 +809,9 @@ class NestEngine:
         validation_slots: asyncio.Semaphore | None = None,
     ) -> None:
         worker_started = time.perf_counter()
+        cache_descriptor: CacheDescriptor | None = None
+        cache_hit = False
+        worker_called = False
         try:
             accepted = await self._artifacts.list_by_goal(
                 goal.id, kind=ArtifactKind.TASK_OUTPUT, statuses=[ArtifactStatus.ACCEPTED]
@@ -810,25 +819,53 @@ class NestEngine:
             by_task = {a.task_id: a for a in accepted if a.task_id}
             upstream = [by_task[d] for d in task.depends_on if d in by_task]
             memories = await self._memory.list_by_goal(goal.id, statuses=[MemoryStatus.VERIFIED])
-            worker_call = self._worker_executor.execute(
-                goal=goal, task=task, run=run, route=route,
-                upstream_artifacts=upstream, memory_notes=[m.content for m in memories],
-            )
-            task_timeout = self._settings.task_timeout_seconds
-            if task_timeout > 0:
+            memory_notes = [m.content for m in memories]
+            descriptor_builder = getattr(self._worker_executor, "cache_descriptor", None)
+            if self._task_cache is not None and callable(descriptor_builder):
                 try:
-                    output = await asyncio.wait_for(worker_call, timeout=task_timeout)
-                except TimeoutError as exc:
-                    raise TaskTimeoutError(
-                        f"工蚁任务在 {task_timeout:g} 秒内未完成",
-                        details={
-                            "task_id": task.id,
-                            "run_id": run.id,
-                            "timeout_seconds": task_timeout,
-                        },
-                    ) from exc
-            else:
-                output = await worker_call
+                    cache_descriptor = descriptor_builder(
+                        goal=goal, task=task, route=route,
+                        upstream_artifacts=upstream, memory_notes=memory_notes,
+                    )
+                except Exception as exc:  # noqa: BLE001 - cache must never block dispatch
+                    cache_descriptor = None
+                    self._log("task.cache_descriptor_failed", goal=goal, task=task, run=run,
+                              extra={"error": f"{type(exc).__name__}: {exc}"[:300]})
+                if cache_descriptor is not None:
+                    try:
+                        cached = await self._task_cache.get(cache_descriptor)
+                    except Exception as exc:  # noqa: BLE001 - a cache fault is a miss
+                        cached = None
+                        self._log("task.cache_lookup_failed", goal=goal, task=task, run=run,
+                                  extra={"error": f"{type(exc).__name__}: {exc}"[:300]})
+                    if cached is not None:
+                        output = cached
+                        cache_hit = True
+                        self._cache_hits += 1
+                        self._log("task.cache_hit", goal=goal, task=task, run=run)
+                    else:
+                        self._cache_misses += 1
+            if not cache_hit:
+                worker_called = True
+                worker_call = self._worker_executor.execute(
+                    goal=goal, task=task, run=run, route=route,
+                    upstream_artifacts=upstream, memory_notes=memory_notes,
+                )
+                task_timeout = self._settings.task_timeout_seconds
+                if task_timeout > 0:
+                    try:
+                        output = await asyncio.wait_for(worker_call, timeout=task_timeout)
+                    except TimeoutError as exc:
+                        raise TaskTimeoutError(
+                            f"工蚁任务在 {task_timeout:g} 秒内未完成",
+                            details={
+                                "task_id": task.id,
+                                "run_id": run.id,
+                                "timeout_seconds": task_timeout,
+                            },
+                        ) from exc
+                else:
+                    output = await worker_call
         except BudgetExceededError as exc:
             self._pause_requests[goal.id] = self._message(exc)
             await self._rollback_worker_attempt(task=task, run=run)
@@ -842,7 +879,7 @@ class NestEngine:
             if release_worker_slot is not None:
                 release_worker_slot()
 
-        if route.is_local and self._adaptive is not None:
+        if worker_called and route.is_local and self._adaptive is not None:
             self._adaptive.record_local_completion(
                 route.model, (time.perf_counter() - worker_started) * 1000
             )
@@ -856,39 +893,64 @@ class NestEngine:
                 await self._runs.save(run)
                 draft = Artifact(
                     goal_id=goal.id, task_id=task.id, run_id=run.id, kind=ArtifactKind.TASK_OUTPUT,
-                    title=task.title, status=ArtifactStatus.DRAFT, content=output.content, created_at=now,
+                    title=task.title, summary=output.summary, status=ArtifactStatus.DRAFT,
+                    content=output.content, created_at=now,
                     media_type="application/json" if task.output_format is OutputFormat.JSON else "text/markdown",
                 )
                 await self._artifacts.create(draft)
                 await self._replace_proposed_memories(goal.id, task.id, output.memory_notes, now)
-                contract_failure = self._contract_validation(task, output)
-                if contract_failure is not None:
-                    result, validator, validator_name = contract_failure, ValidatorKind.CONTRACT, "contract"
-                else:
-                    plugin_rejection = await self._run_plugin_validators(
-                        goal=goal, task=task, run=run, draft=draft
+                if cache_hit:
+                    result = ValidationResult(
+                        approved=True, score=100,
+                        feedback="缓存命中：沿用在相同上下文、模型与提示词版本下已验证的成果。",
                     )
-                    if plugin_rejection is not None:
-                        await self._apply_validation(
-                            goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
+                    validator, validator_name = ValidatorKind.QUEEN_REVIEW, "cache"
+                else:
+                    contract_failure = self._contract_validation(task, output)
+                    if contract_failure is not None:
+                        result, validator, validator_name = contract_failure, ValidatorKind.CONTRACT, "contract"
+                    else:
+                        plugin_rejection = await self._run_plugin_validators(
+                            goal=goal, task=task, run=run, draft=draft
                         )
-                        return
-                    try:
-                        result = await self._queen.review(goal, task, draft)
-                    except BudgetExceededError as exc:
-                        self._pause_requests[goal.id] = self._message(exc)
-                        await self._tasks.save(task.model_copy(update={
-                            "status": TaskStatus.VALIDATING, "updated_at": utc_now(),
-                            "error_code": None, "error_message": None,
-                        }))
-                        return
-                    validator, validator_name = ValidatorKind.QUEEN_REVIEW, self._settings.verifier_model
+                        if plugin_rejection is not None:
+                            await self._apply_validation(
+                                goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
+                            )
+                            return
+                        try:
+                            result = await self._queen.review(goal, task, draft)
+                        except BudgetExceededError as exc:
+                            self._pause_requests[goal.id] = self._message(exc)
+                            await self._tasks.save(task.model_copy(update={
+                                "status": TaskStatus.VALIDATING, "updated_at": utc_now(),
+                                "error_code": None, "error_message": None,
+                            }))
+                            return
+                        validator, validator_name = ValidatorKind.QUEEN_REVIEW, self._settings.verifier_model
                 record = ValidationRecord.from_result(
                     result, goal_id=goal.id, task_id=task.id, run_id=run.id, artifact_id=draft.id,
                     attempt_no=run.attempt_no, validator=validator, validator_name=validator_name,
                 )
                 await self._validations.create(record)
                 await self._apply_validation(goal=goal, task=task, run=run, draft=draft, result=result)
+                if (
+                    result.approved
+                    and not cache_hit
+                    and cache_descriptor is not None
+                    and self._task_cache is not None
+                ):
+                    try:
+                        stored = await self._task_cache.put(
+                            cache_descriptor, output, task_id=task.id
+                        )
+                    except Exception as exc:  # noqa: BLE001 - cache must not break delivery
+                        stored = False
+                        self._log("task.cache_store_failed", goal=goal, task=task, run=run,
+                                  extra={"error": f"{type(exc).__name__}: {exc}"[:300]})
+                    if stored:
+                        self._cache_stores += 1
+                        self._log("task.cache_stored", goal=goal, task=task, run=run)
             except Exception as exc:  # noqa: BLE001
                 await self._handle_task_exception(goal=goal, task=task, run=run, exc=exc)
         finally:
@@ -1001,6 +1063,14 @@ class NestEngine:
                 await self._tasks.save(completed)
                 for entry in verified:
                     await self._memory.save(entry)
+            if self._settings.shared_artifact_files_enabled:
+                try:
+                    await materialize_shared_artifact(self._settings, accepted)
+                except Exception as exc:  # noqa: BLE001 - shared file is an optimization
+                    self._log(
+                        "shared_artifact.write_failed", goal=goal, task=completed, run=run,
+                        extra={"error": f"{type(exc).__name__}: {exc}"[:300]},
+                    )
             self._log("task.completed", goal=goal, task=completed, run=run, extra={"validation_score": result.score})
             return
 

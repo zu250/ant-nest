@@ -95,6 +95,17 @@ class Settings(BaseSettings):
     fast_path_max_prompt_chars: int = Field(default=180, ge=1, le=10000)
     fast_path_max_tokens: int = Field(default=2048, ge=1, le=393216)
 
+    # ------------------------------------------------------------------ context / shared memory
+    context_summary_first: bool = True
+    upstream_max_total_chars: int = Field(default=16000, ge=1000, le=200000)
+    upstream_per_artifact_chars: int = Field(default=6000, ge=500, le=100000)
+    upstream_small_content_chars: int = Field(default=1200, ge=100, le=100000)
+    worker_memory_max_chars: int = Field(default=8000, ge=500, le=100000)
+    shared_artifact_files_enabled: bool = True
+    task_cache_enabled: bool = True
+    task_cache_ttl_seconds: int = Field(default=3600, ge=1, le=2592000)
+    task_cache_max_entries: int = Field(default=500, ge=1, le=50000)
+
     verifier_model: str = "deepseek-flash"
     verifier_thinking: bool = False
     verifier_reasoning_effort: ReasoningEffort = "none"
@@ -343,6 +354,8 @@ class Settings(BaseSettings):
             "queen_synthesis_thinking": self.queen_synthesis_thinking,
             "single_task_fast_synthesis": self.single_task_fast_synthesis,
             "fast_path_enabled": self.fast_path_enabled,
+            "task_cache_enabled": self.task_cache_enabled,
+            "context_summary_first": self.context_summary_first,
             "adaptive_concurrency_enabled": self.adaptive_concurrency_enabled,
             "allow_partial_results": self.allow_partial_results,
             "task_timeout_seconds": self.task_timeout_seconds,

@@ -670,7 +670,7 @@ class RunRepository:
 
 # ------------------------------------------------------------------ artifacts
 _ARTIFACT_COLUMNS = (
-    "id, goal_id, task_id, run_id, kind, title, media_type, status, content, "
+    "id, goal_id, task_id, run_id, kind, title, summary, media_type, status, content, "
     "sha256, created_at"
 )
 
@@ -683,6 +683,7 @@ def _artifact_insert_params(artifact: Artifact) -> tuple[Any, ...]:
         artifact.run_id,
         artifact.kind.value,
         artifact.title,
+        artifact.summary,
         artifact.media_type,
         artifact.status.value,
         artifact.content,
@@ -712,10 +713,11 @@ class ArtifactRepository:
 
     async def save(self, artifact: Artifact) -> Artifact:
         rowcount = await self._db.execute(
-            "UPDATE artifacts SET title = ?, media_type = ?, status = ?, content = ?, "
+            "UPDATE artifacts SET title = ?, summary = ?, media_type = ?, status = ?, content = ?, "
             "sha256 = ? WHERE id = ?",
             (
                 artifact.title,
+                artifact.summary,
                 artifact.media_type,
                 artifact.status.value,
                 artifact.content,

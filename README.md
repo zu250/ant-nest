@@ -167,6 +167,14 @@ python -m ant_nest perf <goal_id> --json
 
 Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；仍只发送该任务的上游成果和去重后的共享记忆，不携带完整聊天历史。可用 `python -m ant_nest perf <goal_id>` 对照改动前后每阶段及每个任务的云端输入/输出 Token。
 
+### 上下文、共享记忆与结果缓存
+
+- **任务隔离**：每次工蚁请求只包含当前目标/任务、直接依赖的已验收成果、最近去重后的共享记忆和本次验收反馈；不发送整段聊天历史。
+- **摘要优先**：上游工件超过 `ANT_UPSTREAM_SMALL_CONTENT_CHARS`（默认 1200 字符）时，优先发送工蚁生成的 `summary`、Markdown 标题索引和有限摘录，不再复制整篇正文。默认每个工件最多 6000 字符、每个任务上游总计 16000 字符、共享记忆总计 8000 字符；均低于旧版上限，且可单独调整或关闭 `ANT_CONTEXT_SUMMARY_FIRST` 回退到旧拼接方式。
+- **共享任务空间**：验收通过的工件会写入 `data/workspaces/<goal_id>/shared/artifacts/<artifact_id>.md` 及同名 `.json` 索引（摘要、sha256、标题索引）；大工件的工蚁上下文会附带该工作区相对路径。未启用文件时只使用数据库摘要。
+- **结果缓存**：只缓存已经通过验收的 `WorkerOutput`。键由完整工蚁消息（目标、任务、上游内容、验证反馈）、模型 provider/model、工蚁提示词版本、输出格式、关键参数组成；共享记忆变化另存快照并校验兼容性，新增无关记忆会使缓存失配。相同/高度重复任务命中缓存时跳过工蚁调用和蚁后验收，但计划仍正常执行。
+- **安全边界**：TTL 默认 3600 秒、最多 500 条；含 API Key、密码、令牌、私钥等敏感内容或“最新/实时/今天/新闻/天气/股价”等时效内容的上下文和结果不缓存。`ANT_TASK_CACHE_ENABLED=false` 可完全关闭缓存。
+
 ## DSH 插件
 
 仓库中的 [`dsh-plugin/`](dsh-plugin/README.md) 是一个 Host-only DSH bundle，在当前 DSH 中提供以下工具：
@@ -227,6 +235,11 @@ python -m ant_nest --env-file config\demo.env run "<目标>"
 | `ANT_ADAPTIVE_CONCURRENCY_ENABLED` / `ANT_GPU_HIGH_PERCENT` / `ANT_LOCAL_SLOWDOWN_RATIO` | 动态本地并发开关、GPU 利用率阈值、本地变慢倍率 |
 | `ANT_MODEL_QUEUE_CLOUD_LIMIT` / `ANT_MODEL_QUEUE_LOCAL_LIMIT` / `ANT_MODEL_QUEUE_OTHER_LIMIT` | 每个云端/本地/其他模型的独立请求并发上限 |
 | `ANT_MODEL_QUEUE_WAIT_TIMEOUT_SECONDS` | 模型请求队列最长等待秒数（默认 900） |
+| `ANT_CONTEXT_SUMMARY_FIRST` | 大工件使用摘要 + 索引 + 摘录（默认 `true`） |
+| `ANT_UPSTREAM_MAX_TOTAL_CHARS` / `ANT_UPSTREAM_PER_ARTIFACT_CHARS` / `ANT_UPSTREAM_SMALL_CONTENT_CHARS` | 上游上下文总/单工件/小工件阈值字符数（默认 16000 / 6000 / 1200） |
+| `ANT_WORKER_MEMORY_MAX_CHARS` | 工蚁共享记忆长度预算（默认 8000 字符，保留最近去重记忆） |
+| `ANT_SHARED_ARTIFACT_FILES_ENABLED` | 验收后写入共享工件文件与索引（默认 `true`） |
+| `ANT_TASK_CACHE_ENABLED` / `ANT_TASK_CACHE_TTL_SECONDS` / `ANT_TASK_CACHE_MAX_ENTRIES` | 验收结果缓存开关、TTL 与容量（默认开启 / 3600 秒 / 500） |
 | `ANT_ENGINE_LEASE_TTL_SECONDS` / `ANT_HEARTBEAT_INTERVAL_SECONDS` | 单引擎租约 TTL 与心跳续期间隔 |
 | `ANT_ENABLED_PLUGINS` / `ANT_PLUGIN_DIRS` | 启用插件白名单与搜索目录（默认 []，不加载插件） |
 | `ANT_QUEEN_PROVIDER` / `ANT_CLOUD_WORKER_PROVIDER` | 内置 `deepseek`/`ollama` 或 Provider 插件名 |
