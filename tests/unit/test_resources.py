@@ -491,3 +491,48 @@ async def test_engine_waits_for_local_resources_then_runs(tmp_path: Path) -> Non
     finally:
         await db.close()
         await guard.aclose()
+
+
+async def test_guard_does_not_double_count_an_already_loaded_model(tmp_path: Path) -> None:
+    settings = _settings(
+        tmp_path,
+        min_available_ram_mb=256,
+        min_free_vram_mb=64,
+        ollama_model_small_ram_mb=512,
+        ollama_model_small_vram_mb=512,
+        ollama_model_small="small-model",
+    )
+    snapshot = _snapshot(ram=700, free=300, total=4096)
+
+    async def loaded() -> set[str]:
+        return {"small-model:latest"}
+
+    guard = ResourceGuard(
+        settings,
+        sampler=FakeSampler([snapshot]),
+        clock=ManualClock(),
+        loaded_models=loaded,
+    )
+    try:
+        decision = await guard.check(RouteTier.LOCAL_SMALL)
+        assert decision.allowed is True
+        assert decision.required_ram_mb == 256
+        assert decision.required_vram_mb == 64
+    finally:
+        await guard.aclose()
+
+    async def not_loaded() -> set[str]:
+        return set()
+
+    cold_guard = ResourceGuard(
+        settings,
+        sampler=FakeSampler([snapshot]),
+        clock=ManualClock(),
+        loaded_models=not_loaded,
+    )
+    try:
+        cold = await cold_guard.check(RouteTier.LOCAL_SMALL)
+        assert cold.allowed is False
+        assert cold.reason_code == "ram_low"
+    finally:
+        await cold_guard.aclose()

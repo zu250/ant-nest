@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from pydantic import Field
@@ -11,6 +11,11 @@ from ant_nest.config import Settings
 from ant_nest.resources.monitor import ResourceMonitor, ResourceSampler, ResourceSnapshot
 from ant_nest.schemas import RouteTier
 from ant_nest.schemas.common import AntModel, utc_now
+
+
+def _normalize_model_name(name: str) -> str:
+    value = name.strip().casefold()
+    return value[: -len(":latest")] if value.endswith(":latest") else value
 
 
 class ResourceDecision(AntModel):
@@ -42,12 +47,36 @@ class ResourceGuard:
         *,
         sampler: ResourceSampler | None = None,
         clock: Callable[[], datetime] | None = None,
+        loaded_models: Callable[[], Awaitable[set[str]]] | None = None,
     ) -> None:
         self._settings = settings
         self._sampler: ResourceSampler = sampler if sampler is not None else ResourceMonitor(settings)
         self._clock = clock or utc_now
         self._cached: ResourceSnapshot | None = None
         self._last_sampled_at: datetime | None = None
+        self._loaded_models = loaded_models
+        self._loaded_names: set[str] | None = None
+        self._loaded_at: datetime | None = None
+
+    async def _loaded_model_names(self) -> set[str]:
+        if self._loaded_models is None:
+            return set()
+        now = self._clock()
+        if (
+            self._loaded_names is not None
+            and self._loaded_at is not None
+            and (now - self._loaded_at).total_seconds()
+            < self._settings.resource_sample_interval_seconds
+        ):
+            return self._loaded_names
+        try:
+            names = await self._loaded_models()
+            loaded = {_normalize_model_name(name) for name in names if name.strip()}
+        except Exception:  # noqa: BLE001 - fail safe: require full memory when unknown
+            loaded = set()
+        self._loaded_names = loaded
+        self._loaded_at = now
+        return loaded
 
     async def snapshot(self, *, force: bool = False) -> ResourceSnapshot:
         now = self._clock()
@@ -81,15 +110,24 @@ class ResourceGuard:
         if tier is RouteTier.LOCAL_SMALL:
             model_ram_mb = self._settings.ollama_model_small_ram_mb
             model_vram_mb = self._settings.ollama_model_small_vram_mb
+            configured_model = self._settings.ollama_model_small
         else:
             model_ram_mb = self._settings.ollama_model_strong_ram_mb
             model_vram_mb = self._settings.ollama_model_strong_vram_mb
-        required_ram_mb = float(self._settings.min_available_ram_mb) + float(model_ram_mb)
-        required_vram_mb = (
-            0.0
-            if model_vram_mb <= 0
-            else float(self._settings.min_free_vram_mb) + float(model_vram_mb)
+            configured_model = self._settings.ollama_model_strong
+        already_loaded = bool(
+            configured_model
+            and _normalize_model_name(configured_model) in await self._loaded_model_names()
         )
+        required_ram_mb = float(self._settings.min_available_ram_mb) + (
+            0.0 if already_loaded else float(model_ram_mb)
+        )
+        if model_vram_mb <= 0:
+            required_vram_mb = 0.0
+        else:
+            required_vram_mb = float(self._settings.min_free_vram_mb) + (
+                0.0 if already_loaded else float(model_vram_mb)
+            )
         base = {
             "tier": tier,
             "required_ram_mb": required_ram_mb,

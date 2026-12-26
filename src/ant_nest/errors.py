@@ -122,6 +122,12 @@ class TaskTimeoutError(AntNestError):
     code = "task_timeout"
 
 
+class ModelQueueTimeoutError(AntNestError):
+    """A model request waited too long for its per-model queue slot."""
+
+    code = "model_queue_timeout"
+
+
 class LeaseError(AntNestError):
     """Engine or run lease is missing, expired or owned by another instance."""
 

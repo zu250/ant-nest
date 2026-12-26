@@ -545,3 +545,33 @@ async def test_list_models_errors() -> None:
     with pytest.raises(TransientProviderError, match="无法连接 Ollama 服务"):
         async with _provider(connect_error) as provider:
             await provider.list_models()
+
+
+async def test_preload_uses_empty_generate_request_and_updates_keep_alive() -> None:
+    captured: list[tuple[str, dict[str, Any]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8")) if request.content else {}
+        captured.append((str(request.url), body))
+        if str(request.url).endswith("/api/generate"):
+            return httpx.Response(
+                200,
+                json={"model": "qwen3:4b", "response": "", "done": True, "done_reason": "load"},
+            )
+        return httpx.Response(200, json=_success_payload())
+
+    async with _provider(handler, keep_alive="30m") as provider:
+        await provider.preload("qwen3:4b", keep_alive="15m", timeout_seconds=12)
+        provider.set_keep_alive("2m")
+        await provider.complete(_request())
+
+    url, preload_body = captured[0]
+    assert url == f"{BASE_URL}/api/generate"
+    assert preload_body == {
+        "model": "qwen3:4b",
+        "stream": False,
+        "keep_alive": "15m",
+        "options": {"num_ctx": 4096},
+    }
+    assert "messages" not in preload_body
+    assert captured[1][1]["keep_alive"] == "2m"

@@ -39,6 +39,8 @@ def test_defaults_without_environment() -> None:
     assert settings.deepseek_base_url == "https://api.deepseek.com"
     assert settings.ollama_base_url == "http://127.0.0.1:11434"
     assert settings.ollama_keep_alive == "30m"
+    assert settings.ollama_keep_alive_low_memory == "1m"
+    assert settings.ollama_warmup_enabled is True
     assert settings.ollama_model_small is None
     assert settings.ollama_model_strong is None
 

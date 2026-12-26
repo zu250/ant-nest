@@ -6,6 +6,7 @@ import asyncio
 
 import pytest
 
+from ant_nest.errors import ModelQueueTimeoutError
 from ant_nest.providers.base import (
     ChatMessage,
     FinishReason,
@@ -110,5 +111,32 @@ async def test_gateway_releases_slot_when_provider_fails() -> None:
     gateway = LLMGateway(_FailingProvider(), request_gate=gate)
     with pytest.raises(RuntimeError, match="boom"):
         await gateway.complete(_request(), context=_context())
+    assert gate.active("ollama", "m1") == 0
+    assert gate.waiting("ollama", "m1") == 0
+
+
+async def test_model_gate_times_out_waiting_without_leaking_counters() -> None:
+    gate = ModelRequestGate(local_limit=1, wait_timeout_seconds=0.02)
+    async with gate.permit(provider="ollama", model="m1"):
+        with pytest.raises(ModelQueueTimeoutError, match="队列等待超过"):
+            async with gate.permit(provider="ollama", model="m1"):
+                pass
+        assert gate.waiting("ollama", "m1") == 0
+        assert gate.active("ollama", "m1") == 1
+    assert gate.active("ollama", "m1") == 0
+
+
+async def test_cancelled_gateway_request_releases_model_slot() -> None:
+    gate = ModelRequestGate(local_limit=1)
+    provider = _Provider()
+    gateway = LLMGateway(provider, request_gate=gate)
+    task = asyncio.create_task(gateway.complete(_request(), context=_context()))
+    await asyncio.wait_for(provider.entered.wait(), timeout=1.0)
+    assert gate.active("ollama", "m1") == 1
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
     assert gate.active("ollama", "m1") == 0
     assert gate.waiting("ollama", "m1") == 0

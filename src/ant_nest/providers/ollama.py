@@ -198,6 +198,14 @@ class OllamaProvider(ChatProvider):
     def base_url(self) -> str:
         return self._base_url
 
+    def set_keep_alive(self, keep_alive: str | int | None) -> None:
+        """Update retention for subsequent calls (used by the resource-aware warmer)."""
+        if isinstance(keep_alive, str):
+            keep_alive = keep_alive.strip()
+            if not keep_alive:
+                raise ValueError("Ollama keep_alive 不能为空")
+        self._keep_alive = keep_alive
+
     @classmethod
     def from_settings(
         cls,
@@ -413,6 +421,63 @@ class OllamaProvider(ChatProvider):
                     f"Ollama /api/tags models[{index}] 字段不符合契约"
                 ) from exc
         return models
+
+    async def list_loaded_models(self) -> set[str]:
+        """Return names currently loaded according to Ollama ``/api/ps``."""
+        try:
+            response = await self._client.get(
+                f"{self._base_url}/api/ps", headers=self._headers()
+            )
+        except httpx.HTTPError as exc:
+            raise self._transport_error(exc, model="", action="/api/ps") from exc
+        if not 200 <= response.status_code < 300:
+            self._raise_for_error(response, "")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise OutputParseError("Ollama /api/ps 返回了无法解析的 JSON 响应") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+            raise OutputParseError("Ollama /api/ps 响应缺少 models 数组")
+        names: set[str] = set()
+        for item in data["models"]:
+            if isinstance(item, dict):
+                name = item.get("name") or item.get("model")
+                if isinstance(name, str) and name.strip():
+                    names.add(name.strip())
+        return names
+
+    async def preload(
+        self,
+        model: str,
+        *,
+        keep_alive: str | int | None = None,
+        timeout_seconds: float | None = None,
+    ) -> None:
+        """Load a model without asking it to generate any text.
+
+        Ollama's empty ``/api/generate`` request only initializes the runner;
+        it is used as a lightweight warmup and never enters the token ledger.
+        ``timeout_seconds=None`` keeps the client's configured request timeout.
+        """
+        if not model.strip():
+            raise ValueError("Ollama 预热模型名不能为空")
+        payload: dict[str, Any] = {"model": model, "stream": False}
+        retention = self._keep_alive if keep_alive is None else keep_alive
+        if retention is not None:
+            payload["keep_alive"] = retention
+        if self._num_ctx is not None:
+            payload["options"] = {"num_ctx": self._num_ctx}
+        try:
+            response = await self._client.post(
+                f"{self._base_url}/api/generate",
+                json=payload,
+                headers=self._headers(),
+                timeout=timeout_seconds,
+            )
+        except httpx.HTTPError as exc:
+            raise self._transport_error(exc, model=model, action="warmup") from exc
+        if not 200 <= response.status_code < 300:
+            self._raise_for_error(response, model)
 
     async def has_model(self, name: str) -> bool:
         """Check whether a model is installed, treating ``model`` and ``model:latest`` as equal."""

@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from ant_nest.config import Settings
+from ant_nest.errors import ModelQueueTimeoutError
 
 
 class ModelRequestGate:
@@ -25,6 +26,7 @@ class ModelRequestGate:
         cloud_limit: int = 4,
         local_limit: int = 1,
         other_limit: int = 2,
+        wait_timeout_seconds: float | None = None,
     ) -> None:
         for label, value in (
             ("cloud_limit", cloud_limit),
@@ -38,6 +40,9 @@ class ModelRequestGate:
             "local": local_limit,
             "other": other_limit,
         }
+        if wait_timeout_seconds is not None and wait_timeout_seconds <= 0:
+            raise ValueError("wait_timeout_seconds 必须大于 0")
+        self._wait_timeout_seconds = wait_timeout_seconds
         self._semaphores: dict[tuple[str, str], asyncio.Semaphore] = {}
         self._waiting: dict[tuple[str, str], int] = defaultdict(int)
         self._active: dict[tuple[str, str], int] = defaultdict(int)
@@ -48,6 +53,7 @@ class ModelRequestGate:
             cloud_limit=settings.model_queue_cloud_limit,
             local_limit=settings.model_queue_local_limit,
             other_limit=settings.model_queue_other_limit,
+            wait_timeout_seconds=settings.model_queue_wait_timeout_seconds,
         )
 
     @staticmethod
@@ -76,7 +82,18 @@ class ModelRequestGate:
         semaphore = self._semaphore(key)
         self._waiting[key] += 1
         try:
-            await semaphore.acquire()
+            if self._wait_timeout_seconds is None:
+                await semaphore.acquire()
+            else:
+                await asyncio.wait_for(
+                    semaphore.acquire(), timeout=self._wait_timeout_seconds
+                )
+        except TimeoutError as exc:
+            self._waiting[key] -= 1
+            raise ModelQueueTimeoutError(
+                f"模型请求队列等待超过 {self._wait_timeout_seconds:g} 秒：{provider}/{model}",
+                details={"provider": provider, "model": model},
+            ) from exc
         except BaseException:
             self._waiting[key] -= 1
             raise

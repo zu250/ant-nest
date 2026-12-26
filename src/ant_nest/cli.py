@@ -40,7 +40,7 @@ from ant_nest.providers.queues import ModelRequestGate
 from ant_nest.providers.router import ModelRouter
 from ant_nest.queen import Queen
 from ant_nest.resources import ResourceGuard
-from ant_nest.schemas import GoalCreate, GoalStatus, LLMCallRecord
+from ant_nest.schemas import Goal, GoalCreate, GoalStatus, LLMCallRecord, RouteTier
 from ant_nest.storage import (
     ArtifactRepository,
     Database,
@@ -226,6 +226,9 @@ class _Runtime:
         local_gateway: LLMGateway | None = None,
         ollama_provider: OllamaProvider | None = None,
         resource_guard: ResourceGuard | None = None,
+        settings: Settings | None = None,
+        small_model: str | None = None,
+        strong_model: str | None = None,
     ) -> None:
         self.engine = engine
         self.llm_calls = llm_calls
@@ -234,8 +237,59 @@ class _Runtime:
         self._local_gateway = local_gateway
         self._ollama_provider = ollama_provider
         self._resource_guard = resource_guard
+        self._settings = settings
+        self._small_model = small_model
+        self._strong_model = strong_model
+        self._warmup_task: asyncio.Task[None] | None = None
+
+    async def start_local_warmup(
+        self, settings: Settings, goal_create: GoalCreate | None = None
+    ) -> None:
+        """Optionally preload the preferred local model in the background."""
+        if self._ollama_provider is None or self._resource_guard is None:
+            return
+        if not self._small_model and not self._strong_model:
+            return
+        if goal_create is not None:
+            probe = Goal(
+                prompt=goal_create.prompt,
+                title=goal_create.resolved_title(),
+                constraints=goal_create.constraints,
+                acceptance_criteria=goal_create.acceptance_criteria,
+            )
+            if self.engine._can_use_direct_fast_path(probe):
+                return
+        if self._warmup_task is not None and not self._warmup_task.done():
+            return
+        if self._small_model:
+            model, tier = self._small_model, RouteTier.LOCAL_SMALL
+        else:
+            assert self._strong_model is not None
+            model, tier = self._strong_model, RouteTier.LOCAL_STRONG
+        decision = await self._resource_guard.check(tier)
+        if not decision.allowed:
+            self._ollama_provider.set_keep_alive(settings.ollama_keep_alive_low_memory)
+            return
+        if not settings.ollama_warmup_enabled:
+            return
+        self._warmup_task = asyncio.create_task(
+            self._warm_model(model, settings), name="ant-nest-local-warmup"
+        )
+
+    async def _warm_model(self, model: str, settings: Settings) -> None:
+        assert self._ollama_provider is not None
+        try:
+            await self._ollama_provider.preload(
+                model,
+                keep_alive=settings.ollama_keep_alive,
+                timeout_seconds=settings.ollama_warmup_timeout_seconds,
+            )
+        except Exception as exc:  # noqa: BLE001 - warmup must never fail a goal
+            print(f"[WARN] 本地模型预热失败（{model}）：{exc}", file=sys.stderr)
 
     async def aclose(self) -> None:
+        if self._warmup_task is not None:
+            await asyncio.gather(self._warmup_task, return_exceptions=True)
         closed: set[int] = set()
         for gateway in (self._queen_gateway, self._cloud_gateway, self._local_gateway):
             if gateway is not None and id(gateway) not in closed:
@@ -319,7 +373,16 @@ async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
         local_small_model=small_model,
         local_strong_model=strong_model,
     )
-    resource_guard = ResourceGuard(settings) if local_gateway is not None else None
+    resource_guard = (
+        ResourceGuard(
+            settings,
+            loaded_models=(
+                ollama_provider.list_loaded_models if ollama_provider is not None else None
+            ),
+        )
+        if local_gateway is not None
+        else None
+    )
     engine = NestEngine(
         settings=settings,
         db=db,
@@ -337,6 +400,9 @@ async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
         local_gateway=local_gateway,
         ollama_provider=ollama_provider,
         resource_guard=resource_guard,
+        settings=settings,
+        small_model=small_model,
+        strong_model=strong_model,
     )
 
 
@@ -392,6 +458,7 @@ async def _run_goal(settings: Settings, args: argparse.Namespace) -> int:
             token_budget=args.token_budget,
             allow_cloud_workers=False if args.no_cloud_workers else None,
         )
+        await runtime.start_local_warmup(settings, goal_create)
         result = await runtime.engine.run_goal(goal_create)
         records = await runtime.llm_calls.list_by_goal(result.goal.id)
         return _print_result(result, records)
@@ -421,6 +488,7 @@ async def _resume_goal_command(settings: Settings, args: argparse.Namespace) -> 
             return 1
         settings.ensure_runtime_dirs()
         runtime = await _open_runtime(settings, db)
+        await runtime.start_local_warmup(settings)
         result = await runtime.engine.resume_goal(
             args.goal_id,
             add_budget_usd=args.add_budget_usd if args.add_budget_usd is not None else Decimal("0"),

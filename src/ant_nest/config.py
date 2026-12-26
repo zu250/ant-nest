@@ -145,6 +145,7 @@ class Settings(BaseSettings):
     model_queue_cloud_limit: int = Field(default=4, ge=1, le=128)
     model_queue_local_limit: int = Field(default=1, ge=1, le=128)
     model_queue_other_limit: int = Field(default=2, ge=1, le=128)
+    model_queue_wait_timeout_seconds: float = Field(default=900.0, gt=0.0, le=86400.0)
     priority_aging_cap: int = Field(default=20, ge=0, le=50)
     priority_aging_interval_seconds: float = Field(default=60.0, gt=0.0)
     priority_aging_step: int = Field(default=1, ge=0, le=50)
@@ -159,6 +160,9 @@ class Settings(BaseSettings):
     gpu_index: int = Field(default=0, ge=0, le=32)
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_keep_alive: str = Field(default="30m", min_length=1, max_length=32)
+    ollama_keep_alive_low_memory: str = Field(default="1m", min_length=1, max_length=32)
+    ollama_warmup_enabled: bool = True
+    ollama_warmup_timeout_seconds: float = Field(default=60.0, gt=0.0, le=600.0)
     ollama_model_small: str | None = None
     ollama_model_strong: str | None = None
     ollama_model_small_vram_mb: int = Field(default=2048, ge=0, le=1_048_576)
@@ -199,7 +203,7 @@ class Settings(BaseSettings):
     def _check_ollama_url(cls, value: str) -> str:
         return _normalize_http_url(value, field_name="ollama_base_url")
 
-    @field_validator("ollama_keep_alive")
+    @field_validator("ollama_keep_alive", "ollama_keep_alive_low_memory")
     @classmethod
     def _normalize_ollama_keep_alive(cls, value: str) -> str:
         cleaned = value.strip()
@@ -348,6 +352,7 @@ class Settings(BaseSettings):
             "cloud_worker_provider": self.cloud_worker_provider,
             "ollama_base_url": self.ollama_base_url,
             "ollama_keep_alive": self.ollama_keep_alive,
+            "ollama_warmup_enabled": self.ollama_warmup_enabled,
             "ollama_models": [
                 model
                 for model in (self.ollama_model_small, self.ollama_model_strong)

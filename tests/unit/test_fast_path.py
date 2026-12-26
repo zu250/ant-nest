@@ -38,6 +38,10 @@ def test_complex_or_constrained_goals_keep_full_workflow(tmp_path: Path) -> None
         _goal("请检查仓库代码并修复测试"), settings=settings
     )
     assert not should_use_direct_fast_path(
+        _goal("请写一份关于太阳能优缺点与数据的完整报告，并给出结论"),
+        settings=settings,
+    )
+    assert not should_use_direct_fast_path(
         _goal("用三句话说明太阳能的优势", constraints=["必须引用最新数据"]),
         settings=settings,
     )

@@ -10,7 +10,7 @@ from ant_nest.schemas import Goal
 _SIMPLE_START = re.compile(
     r"^(?:请|请你|麻烦|帮我)?\s*"
     r"(?:(?:用|以)?\s*(?:一句话|两句话|三句话|四句话|简短|简单|通俗)?\s*"
-    r"(?:说明|解释|介绍|概括|总结|列出|列举|写(?:一句话|两句话|三句话|一首|一段|一句|一个)?|"
+    r"(?:说明|解释|介绍|概括|总结|列出|列举|写(?:一句话|两句话|三句话|一首|一段|一句|一个)|"
     r"告诉|谈谈|比较|描述)|"
     r"(?:what\s+(?:is|are)|explain|define|describe|list|give\s+me)\b)",
     re.IGNORECASE,
