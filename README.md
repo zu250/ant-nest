@@ -1,0 +1,245 @@
+# ANT NEST
+
+> 把一个目标，交给一支会协作的 AI 蚁群。
+
+ANT NEST 是一个运行在 Windows 10/11 上的**本地优先、多模型任务编排引擎**。你给出一句自然语言目标，DeepSeek 蚁后负责分析、拆分任务和验收，Ollama 本地模型（或 DeepSeek 云端模型）作为工蚁动态并行执行；SQLite 持久化任务、工件、共享记忆和预算账本，最后交付可追溯的 Markdown 文件。
+
+*ANT NEST is a local-first multi-model task orchestration engine for Windows: a DeepSeek queen plans, reviews and synthesizes while Ollama workers execute in parallel, with budgets, resumable tasks, validation and plugins.*
+
+## 核心能力
+
+- **自动规划**：蚁后把目标拆成带依赖关系的任务 DAG，并声明验收标准。
+- **动态调度**：按任务复杂度、优先级、本地资源、并发上限选择本地小/强模型或 DeepSeek 云端工蚁。
+- **本地优先**：Ollama 工蚁运行在本机 GPU；没有本地模型或资源不足时回退云端。
+- **共享记忆与工件**：上游任务成果自动传给下游；经过验证的记忆进入共享记忆。
+- **验收与重试**：合同校验 → 插件校验器 → 蚁后验收；不合格时带反馈重试，失败快速停止。
+- **预算与用量**：每次模型调用前预留、后结算；美元/Token 双预算，超支暂停、补齐后恢复。
+- **暂停 / 恢复 / 取消 / 导出**：SQLite 持久化状态，支持中断恢复与目标报告导出。
+- **资源准入**：按 CPU、可用内存、空闲显存决定是否允许本地工蚁执行。
+- **单引擎租约**：同一数据库同一时刻只允许一个引擎执行；带心跳续期与租约丢失保护。
+- **插件系统**：工具、校验器、Provider 三类扩展点；仅显式启用并信任的插件会加载。
+- **Windows 使用体验**：`start.bat` 一键启动、桌面快捷方式、每日定时目标、源码发布包构建脚本。
+
+## 工作流程
+
+```text
+你的目标
+   ↓
+DeepSeek 蚁后：分析 → 生成带依赖的任务 DAG
+   ↓
+调度器：优先级 + 复杂度 + 本地/云端资源
+   ├── Ollama 本地工蚁（优先）
+   └── DeepSeek 云端工蚁（回退）
+   ↓
+工蚁输出结构化成果 → 工件传递 / 共享记忆
+   ↓
+合同校验 → 插件校验器 → 蚁后验收
+   ↓（不通过则带反馈重试）
+蚁后综合 → final.md + SQLite 账本 + 可导出的目标报告
+```
+
+## 环境要求
+
+- Windows 10 22H2 或 Windows 11
+- Python 3.11
+- 必填：DeepSeek API Key（蚁后、验证者、综合仍使用 DeepSeek）
+- 可选：Ollama 与本地模型（用于工蚁本地执行）
+- 可选：NVIDIA GPU 与驱动（本地模型显存准入；也支持纯 CPU）
+
+## 快速开始
+
+```powershell
+git clone https://gitee.com/zu250/ant-nest.git
+cd ant-nest
+```
+
+### 方式一：一键启动（推荐）
+
+```powershell
+.\start.bat
+```
+
+首次运行会创建 `.venv`、安装依赖、从 `.env.example` 复制出 `.env` 并打开记事本，然后运行 `doctor` 并询问目标。在 `.env` 中填写：
+
+```dotenv
+DEEPSEEK_API_KEY=你的Key
+```
+
+保存后重新运行 `start.bat` 或直接：
+
+```powershell
+.\.venv\Scripts\python.exe -m ant_nest run "用三句话说明太阳能的优势"
+```
+
+> 请不要把 `.env` 或真实 Key 提交到仓库。`.env`、`.env.*`（`.env.example` 除外）和 `data/` 已在 `.gitignore` 中排除。
+
+### 方式二：手动安装
+
+```powershell
+cd ant-nest
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+Copy-Item .env.example .env
+notepad .env
+.\.venv\Scripts\python.exe -m ant_nest doctor
+.\.venv\Scripts\python.exe -m ant_nest run "用三句话说明太阳能的优势"
+```
+
+结果打印到控制台，最终交付物写入 `data\outputs\<goal_id>\final.md`。
+
+## 离线演示（无需 API Key）
+
+安装后想先验证完整流程，可以使用固定假响应的演示 Provider；不联网、不消耗模型费用：
+
+```powershell
+.\.venv\Scripts\python.exe -m ant_nest --env-file config\demo.env run "用三句话说明太阳能的优势"
+```
+
+`config/demo.env` 启用 `plugins/offline_demo.py`（provider=`offline_demo`）。交付物会明确标注“离线演示”，仅用于安装冒烟测试，不代表真实模型能力。真实使用请改回 `.env`。
+
+## 接入 Ollama 本地工蚁（可选）
+
+1. 安装 [Ollama for Windows](https://ollama.com/download/windows)。可选择自定义安装目录与模型目录：
+   ```powershell
+   $env:OLLAMA_MODELS = "E:\Ollama\models"
+   ```
+2. 拉取模型：
+   ```powershell
+   ollama pull qwen2.5:3b
+   # 可选轻量模型
+   ollama pull qwen2.5:1.5b
+   ```
+3. 在 `.env` 中配置：
+   ```dotenv
+   ANT_OLLAMA_BASE_URL=http://127.0.0.1:11434
+   ANT_OLLAMA_MODEL_SMALL=qwen2.5:3b
+   ANT_OLLAMA_MODEL_STRONG=qwen2.5:3b
+   ANT_OLLAMA_NUM_CTX=4096
+   ANT_MAX_LOCAL_WORKERS=1
+   ```
+4. 运行 `doctor` 确认 `[PASS] Ollama 本地模型`，然后正常 `run`。
+
+在 4GB 显存（如 GTX 1650 Ti）、8GB 内存环境下，一个实测可用的保守配置是：
+
+```dotenv
+ANT_OLLAMA_MODEL_SMALL=qwen2.5:3b
+ANT_OLLAMA_MODEL_STRONG=qwen2.5:3b
+ANT_OLLAMA_MODEL_SMALL_VRAM_MB=256
+ANT_OLLAMA_MODEL_STRONG_VRAM_MB=256
+ANT_OLLAMA_MODEL_SMALL_RAM_MB=512
+ANT_OLLAMA_MODEL_STRONG_RAM_MB=1024
+ANT_OLLAMA_NUM_CTX=4096
+ANT_MAX_LOCAL_WORKERS=1
+ANT_MIN_AVAILABLE_RAM_MB=256
+ANT_MIN_FREE_VRAM_MB=64
+```
+
+资源阈值应按机器实际显存/内存与并发调整。本地准入不通过且目标允许云端时，会自动回退 DeepSeek 云端工蚁。
+
+## 常用命令
+
+```powershell
+python -m ant_nest doctor
+python -m ant_nest run "<目标>" [--budget-usd USD] [--token-budget N] [--no-cloud-workers]
+python -m ant_nest status [goal_id] [--limit N]
+python -m ant_nest resume <goal_id> [--add-budget-usd USD | --usd-unlimited] [--add-budget-tokens N | --tokens-unlimited]
+python -m ant_nest cancel <goal_id>
+python -m ant_nest export <goal_id> [--format md|json] [--output PATH|-]
+python -m ant_nest version
+
+# 离线演示
+python -m ant_nest --env-file config\demo.env run "<目标>"
+```
+
+- 退出码：`0` 完成，`1` 失败/无法启动，`2` 预算暂停。
+- 预算暂停后：`resume <goal_id> --add-budget-usd 1.00` 或 `--usd-unlimited`。
+- 导出报告默认写入 `data\exports\<goal_id>.md`（或 `.json`），不需要 API Key。
+
+## 配置摘要
+
+完整配置和注释见 [`.env.example`](.env.example)。
+
+| 配置 | 作用 |
+|---|---|
+| `DEEPSEEK_API_KEY` | DeepSeek Key（仅从环境或 `.env` 读取；不会写入日志/报告） |
+| `DEEPSEEK_BASE_URL` | DeepSeek API 基地址，默认 `https://api.deepseek.com` |
+| `ANT_DEFAULT_BUDGET_USD` / `ANT_DEFAULT_TOKEN_BUDGET` | 默认单目标预算；`0` 表示不限 |
+| `ANT_ROUTING_MODE` | `local_first` / `hybrid_complex_cloud` / `local_only` / `cloud_only_workers` |
+| `ANT_MAX_WORKERS` / `ANT_MAX_LOCAL_WORKERS` / `ANT_MAX_CLOUD_WORKERS` | 并发工蚁上限 |
+| `ANT_OLLAMA_MODEL_SMALL` / `ANT_OLLAMA_MODEL_STRONG` | 本地小/强模型名 |
+| `ANT_OLLAMA_NUM_CTX` | Ollama 上下文长度（默认 8192；4GB 显存建议 4096） |
+| `ANT_ENGINE_LEASE_TTL_SECONDS` / `ANT_HEARTBEAT_INTERVAL_SECONDS` | 单引擎租约 TTL 与心跳续期间隔 |
+| `ANT_ENABLED_PLUGINS` / `ANT_PLUGIN_DIRS` | 启用插件白名单与搜索目录（默认 []，不加载插件） |
+| `ANT_QUEEN_PROVIDER` / `ANT_CLOUD_WORKER_PROVIDER` | 内置 `deepseek`/`ollama` 或 Provider 插件名 |
+
+## 插件
+
+仅显式列在 `ANT_ENABLED_PLUGINS` 中且位于 `ANT_PLUGIN_DIRS` 的插件会被加载。启用插件等于信任并执行它的 Python 代码；不要启用不可信插件。
+
+| 示例插件 | 能力 | 作用 |
+|---|---|---|
+| `plugins/workspace_reader.py` | 工具 `read_workspace_file` | 工蚁读取 `data\workspaces\<goal_id>\` 内的相对路径文本文件（拒绝路径穿越/绝对路径，最多 20000 字节） |
+| `plugins/placeholder_validator.py` | 校验器 `no_placeholders` | 拒绝交付物中的 `TODO`、`TBD`、`PLACEHOLDER`、`待补充`，触发重试 |
+| `plugins/openai_compatible.py` | Provider `openai_compat` | 接入 OpenAI 兼容 `/chat/completions` 端点；配置 `ANT_PLUGIN_OPENAI_BASE_URL` 与可选 `ANT_PLUGIN_OPENAI_API_KEY` |
+| `plugins/offline_demo.py` | Provider `offline_demo` | 固定假响应，仅用于离线安装冒烟测试 |
+
+启用示例：
+
+```dotenv
+ANT_ENABLED_PLUGINS=["workspace_reader", "placeholder_validator"]
+ANT_PLUGIN_DIRS=["plugins"]
+```
+
+工具调用受风险白名单（`ANT_ALLOWED_TOOL_RISKS`，默认仅 `read_only`）、超时、最大步数与调用次数限制；校验器超时/异常按拒绝处理（失败关闭见 `ANT_VALIDATOR_TIMEOUT_SECONDS`）。
+
+## 数据与目录
+
+```text
+data/
+├─ ant_nest.db            SQLite：目标、任务、运行、工件、记忆、账本、租约
+├─ logs/                  JSON Lines 日志
+├─ outputs/<goal_id>/     final.md
+├─ exports/               目标报告（export）
+└─ workspaces/<goal_id>/  工蚁工具可访问的工作区
+```
+
+`data/`、`.env`、`.tmp/` 和虚拟环境均不纳入版本控制。
+
+## 项目结构
+
+```text
+src/ant_nest/
+├─ core/        引擎、调度、恢复、取消、租约
+├─ queen/       DeepSeek 蚁后：规划/验收/综合
+├─ workers/     工蚁执行、工具循环、输出校验
+├─ providers/   DeepSeek / Ollama / OpenAI 兼容示例 / 重试网关
+├─ budget/      定价、预留与结算账本
+├─ resources/   CPU/RAM/GPU 资源监控与准入
+├─ plugins/     插件 API、加载、工具/校验器/Provider
+├─ storage/     SQLite 仓库
+├─ schemas/     Pydantic 契约
+└─ cli.py       命令行入口
+config/         价格表、离线演示配置
+plugins/        可选示例插件
+scripts/        Windows 启动、快捷方式、定时目标、发布包
+tests/          自动测试
+```
+
+## 测试
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+## 安全与边界
+
+- API Key 只放在环境变量或本机 `.env`；`.env` 不进入 Git/发布包，日志和报告不包含 Key。
+- 插件是受信任的 Python 代码，没有沙箱；只启用来源可信的插件。
+- 模型调用可能产生真实费用。默认美元预算为 `$2.00`；请按需调整 `--budget-usd`。
+- 本机 4GB 显存环境下一次只常驻一个 3B 模型（`OLLAMA_MAX_LOADED_MODELS=1`）；本地资源不足会回退云端或等待。
+- Ollama/DeepSeek 模型名、价格与上下文限制会随服务变化；预算与上下文参数请按实际账户和硬件调整。
+- 本项目当前版本为 `0.1.0`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 zu250

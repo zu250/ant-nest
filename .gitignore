@@ -1,0 +1,29 @@
+# Local environment and secrets
+.venv/
+.env
+.env.*
+!.env.example
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+pytest-of-Administrator/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Runtime data (database, logs, outputs, workspaces, temporary files)
+data/
+.tmp/
+.wheels/
+.probe/
+.pip-install-*.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

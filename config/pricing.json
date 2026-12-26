@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "effective_date": "2026-12-20",
+  "currency": "USD",
+  "price_unit_tokens": 1000000,
+  "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "notes": "官方价格可能调整。价格按每 1M token、美元计；peak 为高峰价，off_peak 为谷时价。高峰时段为 UTC 周一至周五 01:00-04:00 与 06:00-10:00，不含中国法定节假日。holiday_calendar_complete_years 中未列出的年份不会按节假日折算，即工作日高峰窗口一律按高峰价保守计费。",
+  "peak_windows_utc": [
+    {"start": "01:00", "end": "04:00"},
+    {"start": "06:00", "end": "10:00"}
+  ],
+  "peak_weekdays": [0, 1, 2, 3, 4],
+  "holiday_calendar_complete_years": [],
+  "holiday_dates": [],
+  "models": {
+    "deepseek-flash": {
+      "input_cache_hit": {"peak": "0.006", "off_peak": "0.003"},
+      "input_cache_miss": {"peak": "0.30", "off_peak": "0.15"},
+      "output": {"peak": "1.20", "off_peak": "0.60"}
+    },
+    "deepseek-v4-pro": {
+      "input_cache_hit": {"peak": "0.044", "off_peak": "0.022"},
+      "input_cache_miss": {"peak": "1.32", "off_peak": "0.66"},
+      "output": {"peak": "3.96", "off_peak": "1.98"}
+    }
+  },
+  "local_compute": {
+    "usd_per_hour": "0",
+    "notes": "本地 Ollama 模型默认只统计 token 与耗时，不计 API 费用；如需计入本地电费/折旧，可设置非零小时费率。"
+  }
+}
