@@ -27,11 +27,15 @@ def test_defaults_without_environment() -> None:
     assert settings.queen_model == "deepseek-v4-pro"
     assert settings.queen_thinking is True
     assert settings.queen_reasoning_effort == "high"
+    assert settings.queen_synthesis_thinking is False
+    assert settings.queen_synthesis_reasoning_effort == "none"
+    assert settings.single_task_fast_synthesis is True
     assert settings.verifier_model == "deepseek-flash"
     assert settings.verifier_thinking is False
     assert settings.cloud_worker_model == "deepseek-flash"
     assert settings.deepseek_base_url == "https://api.deepseek.com"
     assert settings.ollama_base_url == "http://127.0.0.1:11434"
+    assert settings.ollama_keep_alive == "30m"
     assert settings.ollama_model_small is None
     assert settings.ollama_model_strong is None
 

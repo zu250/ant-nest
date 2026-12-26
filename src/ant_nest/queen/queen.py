@@ -234,8 +234,8 @@ class Queen:
                 ChatMessage(role=MessageRole.USER, content=user_text),
             ],
             max_tokens=self._settings.queen_max_tokens,
-            thinking=self._settings.queen_thinking,
-            reasoning_effort=self._settings.queen_reasoning_effort,
+            thinking=self._settings.queen_synthesis_thinking,
+            reasoning_effort=self._settings.queen_synthesis_reasoning_effort,
             response_format=ResponseFormat.TEXT,
         )
         response = await self._gateway.complete(request, context=context)

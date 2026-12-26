@@ -7,6 +7,7 @@ Commands:
   * ``status [goal_id]`` - show goal status, budgets and task progress;
   * ``cancel <goal_id>`` - cancel a paused or running goal;
   * ``export <goal_id>`` - export a goal report (Markdown or JSON);
+  * ``perf <goal_id>`` - show the local performance ledger without model calls;
   * ``version`` - show the package version.
 """
 
@@ -32,6 +33,7 @@ from ant_nest.core import NestEngine, RunResult
 from ant_nest.core.control import cancel_goal
 from ant_nest.errors import AntNestError, ConfigError, OutputParseError, ProviderError
 from ant_nest.logging_setup import setup_logging
+from ant_nest.performance import build_performance_report, format_performance_report
 from ant_nest.plugins import PluginManager
 from ant_nest.providers import DeepSeekProvider, LLMGateway, OllamaProvider
 from ant_nest.providers.router import ModelRouter
@@ -635,6 +637,25 @@ async def _export_command(settings: Settings, args: argparse.Namespace) -> int:
         await db.close()
 
 
+async def _perf_command(settings: Settings, goal_id: str, as_json: bool) -> int:
+    db = Database(settings.db_path)
+    try:
+        await db.initialize()
+        goal = await GoalRepository(db).get(goal_id)
+        if goal is None:
+            print(f"目标不存在：{goal_id}", file=sys.stderr)
+            return 1
+        records = await LLMCallRepository(db).list_by_goal(goal.id)
+        report = build_performance_report(goal, records)
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(format_performance_report(report))
+        return 0
+    finally:
+        await db.close()
+
+
 # ------------------------------------------------------------------ CLI
 def _non_negative_decimal(raw: str) -> Decimal:
     try:
@@ -702,6 +723,9 @@ def build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument(
         "--output", "-o", help="输出文件路径；使用 - 输出到标准输出；省略时写入 data/exports/<goal_id>.<ext>",
     )
+    perf_parser = subparsers.add_parser("perf", help="查看目标性能账本（不调用模型）")
+    perf_parser.add_argument("goal_id", help="目标 ID")
+    perf_parser.add_argument("--json", action="store_true", help="以 JSON 输出")
     subparsers.add_parser("version", help="显示版本")
     return parser
 
@@ -755,7 +779,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "doctor":
         return run_doctor(settings)
-    if args.command in {"run", "resume", "status", "cancel", "export"}:
+    if args.command in {"run", "resume", "status", "cancel", "export", "perf"}:
         try:
             if args.command == "run":
                 return asyncio.run(_run_goal(settings, args))
@@ -765,6 +789,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return asyncio.run(_status_command(settings, args.goal_id, args.limit))
             if args.command == "export":
                 return asyncio.run(_export_command(settings, args))
+            if args.command == "perf":
+                return asyncio.run(_perf_command(settings, args.goal_id, args.json))
             return asyncio.run(_cancel_command(settings, args.goal_id))
         except KeyboardInterrupt:
             print("\n已中断。", file=sys.stderr)

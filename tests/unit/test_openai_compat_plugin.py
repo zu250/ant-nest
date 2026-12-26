@@ -274,6 +274,7 @@ def test_cli_run_uses_openai_compat_plugin_from_env_file(
                     "ANT_OLLAMA_MODEL_STRONG=",
                     "ANT_ALLOW_CLOUD_WORKERS=true",
                     "ANT_MAX_TASKS=4",
+                    "ANT_SINGLE_TASK_FAST_SYNTHESIS=false",
                     "ANT_LOG_TO_CONSOLE=false",
                     f"ANT_PLUGIN_OPENAI_BASE_URL={base_url}",
                     "ANT_PLUGIN_OPENAI_API_KEY=sk-plugin-test",

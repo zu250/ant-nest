@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -186,6 +187,28 @@ def _single_task_plan() -> PlanDraft:
                 acceptance_criteria=["完成"],
                 complexity=1,
             )
+        ],
+    )
+
+
+def _two_independent_plan() -> PlanDraft:
+    return PlanDraft(
+        summary="两个并行任务",
+        tasks=[
+            TaskSpec(
+                key="A",
+                title="任务 A",
+                description="完成任务 A",
+                acceptance_criteria=["完成 A"],
+                complexity=1,
+            ),
+            TaskSpec(
+                key="B",
+                title="任务 B",
+                description="完成任务 B",
+                acceptance_criteria=["完成 B"],
+                complexity=1,
+            ),
         ],
     )
 
@@ -437,6 +460,119 @@ async def test_engine_end_to_end_dependencies_memory_and_validation_retry(
         await db.close()
 
 
+async def test_single_task_fast_path_skips_extra_synthesis(tmp_path: Path) -> None:
+    db, gateway, queen, engine = await _make_engine(
+        tmp_path,
+        _single_task_plan(),
+        [_response(_worker_json("摘要", "已验收成果"))],
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="单任务目标", title="单任务目标", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert queen.synthesize_calls == 0
+        assert len(gateway.calls) == 1
+        assert result.final_path is not None
+        assert result.final_path.read_text(encoding="utf-8") == "已验收成果"
+    finally:
+        await db.close()
+
+
+async def test_single_task_fast_path_can_be_disabled(tmp_path: Path) -> None:
+    db, gateway, queen, engine = await _make_engine(
+        tmp_path,
+        _single_task_plan(),
+        [_response(_worker_json("摘要", "已验收成果"))],
+        single_task_fast_synthesis=False,
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="单任务目标", title="单任务目标", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert queen.synthesize_calls == 1
+        assert result.final_path is not None
+        assert "# 最终交付物" in result.final_path.read_text(encoding="utf-8")
+    finally:
+        await db.close()
+
+
+async def test_duplicate_memory_notes_are_deduplicated(tmp_path: Path) -> None:
+    db, gateway, _, engine = await _make_engine(
+        tmp_path,
+        _two_task_plan(),
+        [
+            _response(_worker_json("T1摘要", "T1成果", ["相同的共享结论"])),
+            _response(_worker_json("T2摘要", "T2成果", ["相同的共享结论"])),
+        ],
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="写一份测试报告", title="测试报告", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        memory = await MemoryRepository(db).list_by_goal(
+            result.goal.id, statuses=[MemoryStatus.VERIFIED]
+        )
+        assert [entry.content for entry in memory] == ["相同的共享结论"]
+        second_user = gateway.calls[1][0].messages[1].content or ""
+        assert second_user.count("相同的共享结论") == 1
+    finally:
+        await db.close()
+
+
+async def test_worker_slot_is_released_while_validation_is_running(tmp_path: Path) -> None:
+    db, gateway, queen, engine = await _make_engine(
+        tmp_path,
+        _two_independent_plan(),
+        [
+            _response(_worker_json("A摘要", "A成果")),
+            _response(_worker_json("B摘要", "B成果")),
+        ],
+    )
+    review_started = asyncio.Event()
+    release_review = asyncio.Event()
+    second_call_completed = asyncio.Event()
+    original_review = queen.review
+    original_complete = gateway.complete
+
+    async def gated_review(goal: Goal, task: Task, artifact: Artifact, *, upstream_context: str = ""):
+        review_started.set()
+        await release_review.wait()
+        return await original_review(goal, task, artifact, upstream_context=upstream_context)
+
+    async def tracked_complete(request: LLMRequest, *, context: GatewayContext):
+        response = await original_complete(request, context=context)
+        if len(gateway.calls) >= 2:
+            second_call_completed.set()
+        return response
+
+    queen.review = gated_review  # type: ignore[method-assign]
+    gateway.complete = tracked_complete  # type: ignore[method-assign]
+    run_task = asyncio.create_task(
+        engine.run_goal(
+            GoalCreate(prompt="两个并行任务", title="两个并行任务", allow_cloud_workers=False)
+        )
+    )
+    try:
+        await asyncio.wait_for(review_started.wait(), timeout=2.0)
+        await asyncio.wait_for(second_call_completed.wait(), timeout=1.0)
+        assert len(gateway.calls) == 2
+    finally:
+        release_review.set()
+    result = await asyncio.wait_for(run_task, timeout=5.0)
+    try:
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert len(gateway.calls) == 2
+        assert queen.synthesize_calls == 1
+    finally:
+        await db.close()
+
+
 async def test_engine_retries_unparseable_worker_output(tmp_path: Path) -> None:
     db, gateway, queen, engine = await _make_engine(
         tmp_path,
@@ -627,6 +763,7 @@ def test_cli_run_end_to_end_with_mock_http(
                 "ANT_OLLAMA_MODEL_STRONG=",
                 "ANT_ALLOW_CLOUD_WORKERS=true",
                 "ANT_MAX_TASKS=4",
+                "ANT_SINGLE_TASK_FAST_SYNTHESIS=false",
             ]
         ),
         encoding="utf-8",

@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     queen_thinking: bool = True
     queen_reasoning_effort: ReasoningEffort = "high"
     queen_max_tokens: int = Field(default=32768, ge=1, le=393216)
+    # Final synthesis does not need the planner's deep reasoning budget.
+    queen_synthesis_thinking: bool = False
+    queen_synthesis_reasoning_effort: ReasoningEffort = "none"
+    # A single accepted task artifact is already the deliverable; skip rewriting it.
+    single_task_fast_synthesis: bool = True
 
     verifier_model: str = "deepseek-flash"
     verifier_thinking: bool = False
@@ -141,6 +146,7 @@ class Settings(BaseSettings):
     min_free_vram_mb: int = Field(default=512, ge=0, le=1_048_576)
     gpu_index: int = Field(default=0, ge=0, le=32)
     ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_keep_alive: str = Field(default="30m", min_length=1, max_length=32)
     ollama_model_small: str | None = None
     ollama_model_strong: str | None = None
     ollama_model_small_vram_mb: int = Field(default=2048, ge=0, le=1_048_576)
@@ -180,6 +186,14 @@ class Settings(BaseSettings):
     @classmethod
     def _check_ollama_url(cls, value: str) -> str:
         return _normalize_http_url(value, field_name="ollama_base_url")
+
+    @field_validator("ollama_keep_alive")
+    @classmethod
+    def _normalize_ollama_keep_alive(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("ollama_keep_alive 不能为空")
+        return cleaned
 
     @field_validator("queen_provider", "cloud_worker_provider")
     @classmethod
@@ -310,11 +324,14 @@ class Settings(BaseSettings):
             "deepseek_base_url": self.deepseek_base_url,
             "deepseek_api_key": "SET" if self.has_deepseek_key else "UNSET",
             "queen_model": self.queen_model,
+            "queen_synthesis_thinking": self.queen_synthesis_thinking,
+            "single_task_fast_synthesis": self.single_task_fast_synthesis,
             "verifier_model": self.verifier_model,
             "cloud_worker_model": self.cloud_worker_model,
             "queen_provider": self.queen_provider,
             "cloud_worker_provider": self.cloud_worker_provider,
             "ollama_base_url": self.ollama_base_url,
+            "ollama_keep_alive": self.ollama_keep_alive,
             "ollama_models": [
                 model
                 for model in (self.ollama_model_small, self.ollama_model_strong)

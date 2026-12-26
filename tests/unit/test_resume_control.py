@@ -130,6 +130,7 @@ def _settings(tmp_path: Path, **overrides: Any) -> Settings:
         "routing_mode": "local_first",
         "ollama_model_small": "small-model",
         "scheduler_tick_seconds": 0.05,
+        "single_task_fast_synthesis": False,
     }
     data.update(overrides)
     return Settings(_env_file=None, **data)

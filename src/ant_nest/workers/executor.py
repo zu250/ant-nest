@@ -115,14 +115,25 @@ def _upstream_text(upstream_artifacts: Sequence[Artifact]) -> str:
 
 
 def _memory_text(memory_notes: Sequence[str]) -> str:
-    selected = list(memory_notes)[-MAX_MEMORY_NOTES:]
+    selected: list[str] = []
+    seen: set[str] = set()
+    for note in reversed(memory_notes):
+        normalized = note.strip()
+        if not normalized:
+            continue
+        display = _truncate(normalized, MAX_NOTE_CHARS, "...(已截断)")
+        key = " ".join(display.split())
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        selected.append(display)
+        if len(selected) >= MAX_MEMORY_NOTES:
+            break
     if not selected:
         return "（无）"
     return "\n".join(
-        f"- {_truncate(note.strip(), MAX_NOTE_CHARS, '...(已截断)')}"
-        for note in selected
-        if note.strip()
-    ) or "（无）"
+        f"- {note}" for note in reversed(selected)
+    )
 
 
 def _format_requirement(task: Task) -> str:

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, AsyncIterator, Sequence
+from typing import Any, AsyncIterator, Callable, Sequence
 from uuid import uuid4
 
 from ant_nest.config import Settings
@@ -54,6 +54,11 @@ _PERMANENT_TYPES = (AuthenticationError, InsufficientBalanceError)
 _PERMANENT_CODES = frozenset(
     {"provider_auth_error", "provider_insufficient_balance", "config_error", "policy_denied"}
 )
+
+
+def _memory_key(text: str) -> str:
+    """Exact-dedup key: collapse whitespace without changing the stored text."""
+    return " ".join(text.split())
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,7 +308,18 @@ class NestEngine:
             accepted = await self._artifacts.list_by_goal(
                 latest.id, kind=ArtifactKind.TASK_OUTPUT, statuses=[ArtifactStatus.ACCEPTED]
             )
-            content = await self._queen.synthesize(latest, tasks, accepted)
+            if (
+                settings.single_task_fast_synthesis
+                and len(tasks) == 1
+                and len(accepted) == 1
+                and accepted[0].content.strip()
+            ):
+                # The accepted artifact is already the reviewed deliverable. Re-running
+                # a second DeepSeek call here only adds latency and input tokens.
+                content = accepted[0].content.strip()
+                self._log("synthesis.fast_path", goal=latest, extra={"task_count": 1})
+            else:
+                content = await self._queen.synthesize(latest, tasks, accepted)
         except BudgetExceededError as exc:
             return await self._result(await self._pause_goal(latest, self._message(exc), stage="综合"))
         except Exception as exc:  # noqa: BLE001
@@ -418,6 +434,14 @@ class NestEngine:
         settings = self._settings
         active: dict[str, asyncio.Task[None]] = {}
         routes: dict[str, ModelRoute] = {}
+        worker_busy: dict[str, ModelRoute] = {}
+        validation_slots = asyncio.Semaphore(settings.max_workers)
+        slot_released = asyncio.Event()
+
+        def release_worker(task_id: str) -> None:
+            if worker_busy.pop(task_id, None) is not None:
+                slot_released.set()
+
         try:
             while True:
                 if self._lease_lost.is_set():
@@ -466,8 +490,8 @@ class NestEngine:
 
                 tasks = await self._tasks.list_by_goal(goal.id)
                 now = utc_now()
-                local_busy = sum(1 for r in routes.values() if r.is_local)
-                cloud_busy = len(routes) - local_busy
+                local_busy = sum(1 for r in worker_busy.values() if r.is_local)
+                cloud_busy = len(worker_busy) - local_busy
                 ready = [t for t in tasks if t.status is TaskStatus.READY and t.id not in active]
                 ready.sort(key=lambda t: (-self._effective_priority(t, now), t.created_at, t.id))
 
@@ -476,7 +500,7 @@ class NestEngine:
                 resource_blocked = False
                 logged_denials: set[str] = set()
                 for task in ready:
-                    if len(active) >= settings.max_workers:
+                    if len(worker_busy) >= settings.max_workers:
                         break
                     route = self._router.select(
                         complexity=task.complexity, allow_cloud=goal.allow_cloud_workers,
@@ -528,10 +552,15 @@ class NestEngine:
                         await self._tasks.save(running)
                         await self._runs.create(run)
                     active[task.id] = asyncio.create_task(
-                        self._execute_task(goal=goal, task=running, run=run, route=route),
+                        self._execute_task(
+                            goal=goal, task=running, run=run, route=route,
+                            release_worker_slot=lambda task_id=task.id: release_worker(task_id),
+                            validation_slots=validation_slots,
+                        ),
                         name=f"worker-{task.id}",
                     )
                     routes[task.id] = route
+                    worker_busy[task.id] = route
                     local_busy += int(route.is_local)
                     cloud_busy += int(not route.is_local)
                     dispatched = True
@@ -550,14 +579,21 @@ class NestEngine:
                         goal, "scheduler_stalled", "调度器无法继续派发任务（没有可用路线或依赖无法满足）。"
                     )
 
-                await asyncio.wait(
-                    set(active.values()),
-                    timeout=settings.scheduler_tick_seconds,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
+                wake = asyncio.create_task(slot_released.wait())
+                try:
+                    await asyncio.wait(
+                        {*active.values(), wake},
+                        timeout=settings.scheduler_tick_seconds,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    slot_released.clear()
+                    wake.cancel()
+                    await asyncio.gather(wake, return_exceptions=True)
                 for task_id in [tid for tid, worker in active.items() if worker.done()]:
                     worker = active.pop(task_id)
                     routes.pop(task_id, None)
+                    worker_busy.pop(task_id, None)
                     if not worker.cancelled() and worker.exception() is not None:
                         self._log("task.unexpected_error", goal=goal,
                                   extra={"task_id": task_id, "error": repr(worker.exception())})
@@ -630,7 +666,11 @@ class NestEngine:
         return await cancel_goal(self._db, goal.id)
 
     # ------------------------------------------------------------------ task execution
-    async def _execute_task(self, *, goal: Goal, task: Task, run: TaskRun, route: ModelRoute) -> None:
+    async def _execute_task(
+        self, *, goal: Goal, task: Task, run: TaskRun, route: ModelRoute,
+        release_worker_slot: Callable[[], None] | None = None,
+        validation_slots: asyncio.Semaphore | None = None,
+    ) -> None:
         try:
             accepted = await self._artifacts.list_by_goal(
                 goal.id, kind=ArtifactKind.TASK_OUTPUT, statuses=[ArtifactStatus.ACCEPTED]
@@ -640,7 +680,7 @@ class NestEngine:
             memories = await self._memory.list_by_goal(goal.id, statuses=[MemoryStatus.VERIFIED])
             output = await self._worker_executor.execute(
                 goal=goal, task=task, run=run, route=route,
-                upstream_artifacts=upstream, memory_notes=[m.content for m in memories[-20:]],
+                upstream_artifacts=upstream, memory_notes=[m.content for m in memories],
             )
         except BudgetExceededError as exc:
             self._pause_requests[goal.id] = self._message(exc)
@@ -649,48 +689,59 @@ class NestEngine:
         except Exception as exc:  # noqa: BLE001
             await self._handle_task_exception(goal=goal, task=task, run=run, exc=exc)
             return
+        finally:
+            # The model slot and routing budget are free as soon as the worker
+            # response is back. Validation below must not idle the next worker.
+            if release_worker_slot is not None:
+                release_worker_slot()
 
-        now = utc_now()
-        run = run.model_copy(update={"status": RunStatus.SUCCEEDED, "heartbeat_at": now, "finished_at": now})
+        if validation_slots is not None:
+            await validation_slots.acquire()
         try:
-            await self._runs.save(run)
-            draft = Artifact(
-                goal_id=goal.id, task_id=task.id, run_id=run.id, kind=ArtifactKind.TASK_OUTPUT,
-                title=task.title, status=ArtifactStatus.DRAFT, content=output.content, created_at=now,
-                media_type="application/json" if task.output_format is OutputFormat.JSON else "text/markdown",
-            )
-            await self._artifacts.create(draft)
-            await self._replace_proposed_memories(goal.id, task.id, output.memory_notes, now)
-            contract_failure = self._contract_validation(task, output)
-            if contract_failure is not None:
-                result, validator, validator_name = contract_failure, ValidatorKind.CONTRACT, "contract"
-            else:
-                plugin_rejection = await self._run_plugin_validators(
-                    goal=goal, task=task, run=run, draft=draft
+            now = utc_now()
+            run = run.model_copy(update={"status": RunStatus.SUCCEEDED, "heartbeat_at": now, "finished_at": now})
+            try:
+                await self._runs.save(run)
+                draft = Artifact(
+                    goal_id=goal.id, task_id=task.id, run_id=run.id, kind=ArtifactKind.TASK_OUTPUT,
+                    title=task.title, status=ArtifactStatus.DRAFT, content=output.content, created_at=now,
+                    media_type="application/json" if task.output_format is OutputFormat.JSON else "text/markdown",
                 )
-                if plugin_rejection is not None:
-                    await self._apply_validation(
-                        goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
+                await self._artifacts.create(draft)
+                await self._replace_proposed_memories(goal.id, task.id, output.memory_notes, now)
+                contract_failure = self._contract_validation(task, output)
+                if contract_failure is not None:
+                    result, validator, validator_name = contract_failure, ValidatorKind.CONTRACT, "contract"
+                else:
+                    plugin_rejection = await self._run_plugin_validators(
+                        goal=goal, task=task, run=run, draft=draft
                     )
-                    return
-                try:
-                    result = await self._queen.review(goal, task, draft)
-                except BudgetExceededError as exc:
-                    self._pause_requests[goal.id] = self._message(exc)
-                    await self._tasks.save(task.model_copy(update={
-                        "status": TaskStatus.VALIDATING, "updated_at": utc_now(),
-                        "error_code": None, "error_message": None,
-                    }))
-                    return
-                validator, validator_name = ValidatorKind.QUEEN_REVIEW, self._settings.verifier_model
-            record = ValidationRecord.from_result(
-                result, goal_id=goal.id, task_id=task.id, run_id=run.id, artifact_id=draft.id,
-                attempt_no=run.attempt_no, validator=validator, validator_name=validator_name,
-            )
-            await self._validations.create(record)
-            await self._apply_validation(goal=goal, task=task, run=run, draft=draft, result=result)
-        except Exception as exc:  # noqa: BLE001
-            await self._handle_task_exception(goal=goal, task=task, run=run, exc=exc)
+                    if plugin_rejection is not None:
+                        await self._apply_validation(
+                            goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
+                        )
+                        return
+                    try:
+                        result = await self._queen.review(goal, task, draft)
+                    except BudgetExceededError as exc:
+                        self._pause_requests[goal.id] = self._message(exc)
+                        await self._tasks.save(task.model_copy(update={
+                            "status": TaskStatus.VALIDATING, "updated_at": utc_now(),
+                            "error_code": None, "error_message": None,
+                        }))
+                        return
+                    validator, validator_name = ValidatorKind.QUEEN_REVIEW, self._settings.verifier_model
+                record = ValidationRecord.from_result(
+                    result, goal_id=goal.id, task_id=task.id, run_id=run.id, artifact_id=draft.id,
+                    attempt_no=run.attempt_no, validator=validator, validator_name=validator_name,
+                )
+                await self._validations.create(record)
+                await self._apply_validation(goal=goal, task=task, run=run, draft=draft, result=result)
+            except Exception as exc:  # noqa: BLE001
+                await self._handle_task_exception(goal=goal, task=task, run=run, exc=exc)
+        finally:
+            if validation_slots is not None:
+                validation_slots.release()
 
     async def _rollback_worker_attempt(self, *, task: Task, run: TaskRun) -> None:
         await self._delete_run(run.id)
@@ -705,12 +756,28 @@ class NestEngine:
     async def _replace_proposed_memories(
         self, goal_id: str, task_id: str, notes: Sequence[str], now: datetime
     ) -> None:
-        existing = await self._memory.list_by_goal(goal_id, statuses=[MemoryStatus.PROPOSED])
-        new_entries = [
-            MemoryEntry(goal_id=goal_id, task_id=task_id, kind=MemoryKind.NOTE, content=note,
-                        status=MemoryStatus.PROPOSED, created_at=now)
-            for note in notes
-        ]
+        candidates = await self._memory.list_by_goal(
+            goal_id, statuses=[MemoryStatus.PROPOSED, MemoryStatus.VERIFIED]
+        )
+        existing = [entry for entry in candidates if entry.status is MemoryStatus.PROPOSED]
+        seen = {
+            _memory_key(entry.content)
+            for entry in candidates
+            if not (entry.status is MemoryStatus.PROPOSED and entry.task_id == task_id)
+        }
+        new_entries: list[MemoryEntry] = []
+        for note in notes:
+            content = note.strip()
+            key = _memory_key(content)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            new_entries.append(
+                MemoryEntry(
+                    goal_id=goal_id, task_id=task_id, kind=MemoryKind.NOTE, content=content,
+                    status=MemoryStatus.PROPOSED, created_at=now,
+                )
+            )
         async with self._db.transaction():
             for entry in existing:
                 if entry.task_id == task_id:

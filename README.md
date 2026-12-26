@@ -136,6 +136,25 @@ ANT_MIN_FREE_VRAM_MB=64
 
 资源阈值应按机器实际显存/内存与并发调整。本地准入不通过且目标允许云端时，会自动回退 DeepSeek 云端工蚁。
 
+### 性能相关配置
+
+默认启用以下不增加模型调用的优化：
+
+- 单任务快速交付：只有一个任务且唯一成果通过验收时，直接使用已验收成果作为最终交付物，不再额外调用一次蚁后综合。设置 `ANT_SINGLE_TASK_FAST_SYNTHESIS=false` 可恢复旧行为。
+- 综合思考独立配置：最终综合默认不再使用规划阶段的高强度 thinking；可用 `ANT_QUEEN_SYNTHESIS_THINKING`、`ANT_QUEEN_SYNTHESIS_REASONING_EFFORT` 单独调整。
+- 本地模型常驻：`ANT_OLLAMA_KEEP_ALIVE` 默认 `30m`，减少冷启动加载时间。该设置会占用显存/内存；不需要常驻时改成 `5m` 等较短值。
+- 验收与工蚁槽位解耦：工蚁推理结束后立即释放本地/云端槽位，验收在独立并发上限内进行（仍不超过 `ANT_MAX_WORKERS` 个验收并发）。下游任务仍在验收通过后才启动。
+- 共享记忆按内容精确去重后再注入工蚁上下文，并只保留最近 20 条互不重复的记忆。
+
+查看某个目标的本地性能账本（只读 SQLite，不调用模型、不增加 Token）：
+
+```powershell
+python -m ant_nest perf <goal_id>
+python -m ant_nest perf <goal_id> --json
+```
+
+当前性能账本汇总阶段耗时、各模型调用次数、云端 input/output/cached/reasoning Token，以及 Ollama 冷/热加载与 prompt/gen 计时。首次响应、工蚁排队和资源采样尚需后续持久化事件才能获得。
+
 ## DSH 插件
 
 仓库中的 [`dsh-plugin/`](dsh-plugin/README.md) 是一个 Host-only DSH bundle，在当前 DSH 中提供以下工具：
@@ -159,6 +178,7 @@ python -m ant_nest status [goal_id] [--limit N]
 python -m ant_nest resume <goal_id> [--add-budget-usd USD | --usd-unlimited] [--add-budget-tokens N | --tokens-unlimited]
 python -m ant_nest cancel <goal_id>
 python -m ant_nest export <goal_id> [--format md|json] [--output PATH|-]
+python -m ant_nest perf <goal_id> [--json]
 python -m ant_nest version
 
 # 离线演示
@@ -182,6 +202,9 @@ python -m ant_nest --env-file config\demo.env run "<目标>"
 | `ANT_MAX_WORKERS` / `ANT_MAX_LOCAL_WORKERS` / `ANT_MAX_CLOUD_WORKERS` | 并发工蚁上限 |
 | `ANT_OLLAMA_MODEL_SMALL` / `ANT_OLLAMA_MODEL_STRONG` | 本地小/强模型名 |
 | `ANT_OLLAMA_NUM_CTX` | Ollama 上下文长度（默认 8192；4GB 显存建议 4096） |
+| `ANT_OLLAMA_KEEP_ALIVE` | Ollama 模型空闲保留时间（默认 `30m`；减少冷启动加载） |
+| `ANT_SINGLE_TASK_FAST_SYNTHESIS` | 单任务验收通过后直接交付，跳过额外综合调用（默认 `true`） |
+| `ANT_QUEEN_SYNTHESIS_THINKING` / `ANT_QUEEN_SYNTHESIS_REASONING_EFFORT` | 综合阶段独立的思考开关与强度（默认关闭） |
 | `ANT_ENGINE_LEASE_TTL_SECONDS` / `ANT_HEARTBEAT_INTERVAL_SECONDS` | 单引擎租约 TTL 与心跳续期间隔 |
 | `ANT_ENABLED_PLUGINS` / `ANT_PLUGIN_DIRS` | 启用插件白名单与搜索目录（默认 []，不加载插件） |
 | `ANT_QUEEN_PROVIDER` / `ANT_CLOUD_WORKER_PROVIDER` | 内置 `deepseek`/`ollama` 或 Provider 插件名 |

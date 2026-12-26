@@ -45,6 +45,7 @@ async def _seed_completed_goal(settings: Settings) -> str:
         goal = await goals.create(
             Goal(prompt="导出测试", title="导出测试", budget_usd=Decimal("2.00"), status=GoalStatus.COMPLETED)
         )
+        created_at = utc_now()
         await TaskRepository(db).create(
             Task(
                 goal_id=goal.id,
@@ -54,7 +55,9 @@ async def _seed_completed_goal(settings: Settings) -> str:
                 acceptance_criteria=["完成"],
                 status=TaskStatus.COMPLETED,
                 attempts=1,
-                completed_at=utc_now(),
+                created_at=created_at,
+                updated_at=created_at,
+                completed_at=created_at,
             )
         )
         final = await ArtifactRepository(db).create(

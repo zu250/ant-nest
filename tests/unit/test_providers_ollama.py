@@ -123,6 +123,7 @@ async def test_constructor_and_from_settings(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setenv("ANT_OLLAMA_BASE_URL", "http://127.0.0.1:11434/api/")
     monkeypatch.setenv("ANT_OLLAMA_NUM_CTX", "2048")
+    monkeypatch.setenv("ANT_OLLAMA_KEEP_ALIVE", "12m")
     monkeypatch.setenv("ANT_LLM_TIMEOUT_SECONDS", "30")
     monkeypatch.setenv("ANT_LLM_CONNECT_TIMEOUT_SECONDS", "2")
     settings = load_settings(env_file=None)
@@ -141,6 +142,7 @@ async def test_constructor_and_from_settings(monkeypatch: pytest.MonkeyPatch) ->
     assert response.content == "你好"
     assert captured["url"] == f"{BASE_URL}/api/chat"
     assert captured["body"]["options"]["num_ctx"] == 2048
+    assert captured["body"]["keep_alive"] == "12m"
 
 
 # ------------------------------------------------------------------ request / response

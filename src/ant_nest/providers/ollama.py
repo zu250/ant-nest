@@ -210,6 +210,7 @@ class OllamaProvider(ChatProvider):
             timeout_seconds=settings.llm_timeout_seconds,
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             num_ctx=settings.ollama_num_ctx,
+            keep_alive=settings.ollama_keep_alive,
             transport=transport,
         )
 

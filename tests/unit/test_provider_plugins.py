@@ -326,6 +326,7 @@ def test_cli_run_uses_provider_plugin_without_deepseek_key(
                 "ANT_OLLAMA_MODEL_STRONG=",
                 "ANT_ALLOW_CLOUD_WORKERS=true",
                 "ANT_MAX_TASKS=4",
+                "ANT_SINGLE_TASK_FAST_SYNTHESIS=false",
             ]
         ),
         encoding="utf-8",

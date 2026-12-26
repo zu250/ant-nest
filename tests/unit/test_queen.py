@@ -505,6 +505,26 @@ async def test_synthesis_success_and_request_shape(monkeypatch: pytest.MonkeyPat
     assert ledger.records[0].task_id is None
 
 
+async def test_synthesis_uses_independent_thinking_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queen, provider, _ = _make_queen(
+        monkeypatch,
+        [_response("最终整合内容", model="deepseek-v4-pro")],
+        ANT_QUEEN_THINKING="true",
+        ANT_QUEEN_REASONING_EFFORT="high",
+    )
+    goal = _goal()
+    task = _task(goal)
+    artifact = _artifact(goal, task)
+
+    await queen.synthesize(goal, [task], [artifact])
+
+    request = provider.requests[0]
+    assert request.thinking is False
+    assert request.reasoning_effort is None
+
+
 async def test_synthesis_validation_and_truncated_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
