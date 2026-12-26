@@ -167,6 +167,14 @@ python -m ant_nest perf <goal_id> --json
 
 Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；仍只发送该任务的上游成果和去重后的共享记忆，不携带完整聊天历史。可用 `python -m ant_nest perf <goal_id>` 对照改动前后每阶段及每个任务的云端输入/输出 Token。
 
+### 流式响应与实时状态
+
+- DeepSeek（SSE）与 Ollama（NDJSON）都支持原生流式调用；现有非流式接口保持不变，不支持流式的插件 Provider 会自动回退为一次性返回。
+- CLI 在交互终端默认开启流式显示；脚本/管道/DSH 插件默认保持原有输出。也可显式使用 `run "<目标>" --stream` 或 `--no-stream`；`ANT_STREAMING_ENABLED=false` 可关闭自动流式。
+- 状态事件使用 `QUEUED → PLANNING → RUNNING → PARTIAL → REVIEWING → COMPLETED / FAILED`。状态与阶段成果输出到 stderr；最终答案增量输出到 stdout。
+- 只有通过验收的工件会以 `[阶段性成果] ...（已通过验收，非最终答案）` 展示；最终答案只在蚁后收尾的流式文本中输出，`COMPLETED` 仅在最终工件写入后发出。简单问题可走快速直答，不经过规划/拆分；普通问题仍保留单任务短路径，复杂问题保留 DAG 与审核。
+- 流式请求只在产生实际内容 token 时触发回调，不用无意义状态文字充当首响；流式输出中途失败不会自动重试，避免向用户重复输出半截内容。
+
 ### 上下文、共享记忆与结果缓存
 
 - **任务隔离**：每次工蚁请求只包含当前目标/任务、直接依赖的已验收成果、最近去重后的共享记忆和本次验收反馈；不发送整段聊天历史。
@@ -193,7 +201,7 @@ Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；�
 
 ```powershell
 python -m ant_nest doctor
-python -m ant_nest run "<目标>" [--budget-usd USD] [--token-budget N] [--no-cloud-workers]
+python -m ant_nest run "<目标>" [--budget-usd USD] [--token-budget N] [--no-cloud-workers] [--stream]
 python -m ant_nest status [goal_id] [--limit N]
 python -m ant_nest resume <goal_id> [--add-budget-usd USD | --usd-unlimited] [--add-budget-tokens N | --tokens-unlimited]
 python -m ant_nest cancel <goal_id>
@@ -230,6 +238,7 @@ python -m ant_nest --env-file config\demo.env run "<目标>"
 | `ANT_QUEEN_SYNTHESIS_THINKING` / `ANT_QUEEN_SYNTHESIS_REASONING_EFFORT` | 综合阶段独立的思考开关与强度（默认关闭） |
 | `ANT_FAST_PATH_ENABLED` | 简单问题由蚁后单次直答（默认 `true`） |
 | `ANT_FAST_PATH_MAX_PROMPT_CHARS` / `ANT_FAST_PATH_MAX_TOKENS` | 快速路径长度阈值与输出上限（默认 180 / 2048） |
+| `ANT_STREAMING_ENABLED` | 交互终端自动流式输出开关（默认 `true`；`--stream`/`--no-stream` 可逐次覆盖） |
 | `ANT_TASK_TIMEOUT_SECONDS` | 单次工蚁任务超时秒数，`0` 关闭（默认 900） |
 | `ANT_ALLOW_PARTIAL_RESULTS` | 允许独立分支在部分任务失败后交付已验收部分（默认 `false`） |
 | `ANT_ADAPTIVE_CONCURRENCY_ENABLED` / `ANT_GPU_HIGH_PERCENT` / `ANT_LOCAL_SLOWDOWN_RATIO` | 动态本地并发开关、GPU 利用率阈值、本地变慢倍率 |

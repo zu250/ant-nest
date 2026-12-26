@@ -27,6 +27,8 @@ from ant_nest.errors import (
 from ant_nest.providers.base import (
     ChatMessage,
     ChatProvider,
+    DeltaCallback,
+    FinishReason,
     LLMRequest,
     LLMResponse,
     MessageRole,
@@ -300,6 +302,112 @@ class DeepSeekProvider(ChatProvider):
         if not 200 <= response.status_code < 300:
             self._raise_for_error(response, request.model)
         return self._parse_response(response, request, latency_ms)
+
+    async def complete_stream(
+        self, request: LLMRequest, on_delta: DeltaCallback
+    ) -> LLMResponse:
+        """Stream an OpenAI-compatible SSE completion and return its full response."""
+        if request.tools:
+            response = await self.complete(request)
+            if response.content:
+                await on_delta(response.content)
+            return response
+        payload = self._build_payload(request)
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
+        started = time.perf_counter()
+        content_parts: list[str] = []
+        reasoning_parts: list[str] = []
+        raw_usage_dict: object = None
+        finish_reason: FinishReason = FinishReason.UNKNOWN
+        model_name = request.model
+        request_id: str | None = None
+        try:
+            async with self._client.stream(
+                "POST", _CHAT_COMPLETIONS_PATH, json=payload, headers=self._headers()
+            ) as response:
+                if not 200 <= response.status_code < 300:
+                    await response.aread()
+                    self._raise_for_error(response, request.model)
+                async for line in response.aiter_lines():
+                    stripped = line.strip()
+                    if not stripped or not stripped.startswith("data:"):
+                        continue
+                    data = stripped[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError as exc:
+                        raise OutputParseError(
+                            "DeepSeek 流式响应包含无法解析的 JSON"
+                        ) from exc
+                    if not isinstance(chunk, dict):
+                        continue
+                    if isinstance(chunk.get("id"), str) and chunk["id"]:
+                        request_id = chunk["id"]
+                    raw_model = chunk.get("model")
+                    if isinstance(raw_model, str) and raw_model.strip():
+                        model_name = raw_model
+                    if chunk.get("usage") is not None:
+                        raw_usage_dict = chunk["usage"]
+                    choices = chunk.get("choices")
+                    if not isinstance(choices, list) or not choices:
+                        continue
+                    choice = choices[0]
+                    if not isinstance(choice, dict):
+                        continue
+                    delta = choice.get("delta")
+                    if isinstance(delta, dict):
+                        text = delta.get("content")
+                        if isinstance(text, str) and text:
+                            content_parts.append(text)
+                            await on_delta(text)
+                        reasoning = delta.get("reasoning_content")
+                        if isinstance(reasoning, str) and reasoning:
+                            reasoning_parts.append(reasoning)
+                    raw_finish = choice.get("finish_reason")
+                    if raw_finish is not None:
+                        finish_reason = map_finish_reason(raw_finish)
+        except httpx.TimeoutException as exc:
+            raise TransientProviderError(
+                f"DeepSeek 请求超时: {type(exc).__name__}",
+                provider=self.name,
+                model=request.model,
+                details={"error_type": type(exc).__name__},
+            ) from exc
+        except httpx.TransportError as exc:
+            raise TransientProviderError(
+                f"DeepSeek 网络传输失败: {type(exc).__name__}: {exc}",
+                provider=self.name,
+                model=request.model,
+                details={"error_type": type(exc).__name__},
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise TransientProviderError(
+                f"DeepSeek HTTP 客户端错误: {type(exc).__name__}: {exc}",
+                provider=self.name,
+                model=request.model,
+                details={"error_type": type(exc).__name__},
+            ) from exc
+        latency_ms = max(0, int((time.perf_counter() - started) * 1000))
+        usage, raw_usage = _parse_usage(raw_usage_dict)
+        reasoning_text = "".join(reasoning_parts) or None
+        try:
+            return LLMResponse(
+                provider=self.name,
+                model=model_name,
+                content="".join(content_parts),
+                reasoning_content=reasoning_text,
+                finish_reason=finish_reason,
+                usage=usage,
+                request_id=request_id,
+                latency_ms=latency_ms,
+                raw_usage=raw_usage,
+            )
+        except ValidationError as exc:
+            first = exc.errors()[0].get("msg", "invalid") if exc.errors() else "invalid"
+            raise OutputParseError(f"DeepSeek 流式响应字段不符合契约: {first}") from exc
 
     def _extract_error(
         self, response: httpx.Response

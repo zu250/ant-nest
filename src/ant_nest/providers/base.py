@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from enum import StrEnum
@@ -32,6 +33,7 @@ from ant_nest.schemas.usage import TokenUsage
 TOOL_NAME_PATTERN = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"
 MAX_TOOL_SCHEMA_BYTES = 20_000
 MAX_JSON_SCHEMA_BYTES = 50_000
+DeltaCallback = Callable[[str], Awaitable[None]]
 
 ToolName = Annotated[
     str,
@@ -304,6 +306,15 @@ class ChatProvider(ABC):
     async def complete(self, request: LLMRequest) -> LLMResponse:
         """Perform one completion attempt without gateway-level retries."""
 
+    async def complete_stream(
+        self, request: LLMRequest, on_delta: DeltaCallback
+    ) -> LLMResponse:
+        """Compatibility fallback for providers without native streaming."""
+        response = await self.complete(request)
+        if response.content:
+            await on_delta(response.content)
+        return response
+
     async def aclose(self) -> None:
         """Release network resources; default is a no-op."""
 
@@ -333,6 +344,7 @@ __all__ = [
     "ChatMessage",
     "LLMRequest",
     "LLMResponse",
+    "DeltaCallback",
     "map_finish_reason",
     "parse_retry_after",
     "classify_http_status",

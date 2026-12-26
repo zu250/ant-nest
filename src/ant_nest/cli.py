@@ -31,6 +31,7 @@ from ant_nest.budget import BudgetManager
 from ant_nest.config import Settings, load_settings
 from ant_nest.core import NestEngine, RunResult
 from ant_nest.core.control import cancel_goal
+from ant_nest.core.progress import ProgressEvent
 from ant_nest.errors import AntNestError, ConfigError, OutputParseError, ProviderError
 from ant_nest.logging_setup import setup_logging
 from ant_nest.performance import build_performance_report, format_performance_report
@@ -301,12 +302,59 @@ class _Runtime:
             await self._resource_guard.aclose()
 
 
+class _ProgressPrinter:
+    """Opt-in terminal renderer; status/partials go to stderr, answer deltas stdout."""
+
+    def __init__(self, out: TextIO | None = None, err: TextIO | None = None) -> None:
+        self._out = out if out is not None else sys.stdout
+        self._err = err if err is not None else sys.stderr
+        self._answer_open = False
+
+    def finish(self) -> None:
+        if self._answer_open:
+            self._out.write("\n")
+            self._out.flush()
+            self._answer_open = False
+
+    async def __call__(self, event: ProgressEvent) -> None:
+        if event.kind == "status":
+            if self._answer_open:
+                self.finish()
+            print(f"[{event.status.value}] {event.text}", file=self._err, flush=True)
+            return
+        if event.kind == "partial":
+            if self._answer_open:
+                self.finish()
+            print(
+                f"\n[阶段性成果] {event.title or '已验收任务'}（已通过验收，非最终答案）",
+                file=self._out,
+            )
+            self._out.write(event.text.rstrip() + "\n")
+            self._out.flush()
+            return
+        if event.kind == "delta":
+            if not self._answer_open:
+                self._out.write("\n--- 最终答案（流式生成中） ---\n")
+                self._answer_open = True
+            self._out.write(event.text)
+            self._out.flush()
+
+
+def _use_stream_output(args: argparse.Namespace, settings: Settings) -> bool:
+    requested = getattr(args, "stream", None)
+    if requested is not None:
+        return bool(requested)
+    return settings.streaming_enabled and sys.stdout.isatty()
+
+
 def _normalize_model_name(name: str) -> str:
     value = name.strip()
     return value[: -len(":latest")] if value.endswith(":latest") else value
 
 
-async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
+async def _open_runtime(
+    settings: Settings, db: Database, *, progress: _ProgressPrinter | None = None
+) -> _Runtime:
     plugin_manager = PluginManager.from_settings(settings)
     llm_calls = LLMCallRepository(db)
     budget_manager = BudgetManager(settings, db)
@@ -391,6 +439,7 @@ async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
         router=router,
         resource_guard=resource_guard,
         plugin_manager=plugin_manager,
+        progress=progress,
     )
     return _Runtime(
         engine=engine,
@@ -449,9 +498,10 @@ async def _run_goal(settings: Settings, args: argparse.Namespace) -> int:
     settings.ensure_runtime_dirs()
     db = Database(settings.db_path)
     runtime: _Runtime | None = None
+    renderer = _ProgressPrinter() if _use_stream_output(args, settings) else None
     try:
         await db.initialize()
-        runtime = await _open_runtime(settings, db)
+        runtime = await _open_runtime(settings, db, progress=renderer)
         goal_create = GoalCreate(
             prompt=args.prompt,
             budget_usd=args.budget_usd,
@@ -461,6 +511,8 @@ async def _run_goal(settings: Settings, args: argparse.Namespace) -> int:
         await runtime.start_local_warmup(settings, goal_create)
         result = await runtime.engine.run_goal(goal_create)
         records = await runtime.llm_calls.list_by_goal(result.goal.id)
+        if renderer is not None:
+            renderer.finish()
         return _print_result(result, records)
     finally:
         if runtime is not None:
@@ -471,6 +523,7 @@ async def _run_goal(settings: Settings, args: argparse.Namespace) -> int:
 async def _resume_goal_command(settings: Settings, args: argparse.Namespace) -> int:
     db = Database(settings.db_path)
     runtime: _Runtime | None = None
+    renderer = _ProgressPrinter() if _use_stream_output(args, settings) else None
     try:
         await db.initialize()
         existing = await GoalRepository(db).get(args.goal_id)
@@ -487,7 +540,7 @@ async def _resume_goal_command(settings: Settings, args: argparse.Namespace) -> 
             print(f"无法启动：{exc}", file=sys.stderr)
             return 1
         settings.ensure_runtime_dirs()
-        runtime = await _open_runtime(settings, db)
+        runtime = await _open_runtime(settings, db, progress=renderer)
         await runtime.start_local_warmup(settings)
         result = await runtime.engine.resume_goal(
             args.goal_id,
@@ -497,6 +550,8 @@ async def _resume_goal_command(settings: Settings, args: argparse.Namespace) -> 
             set_token_budget=0 if args.tokens_unlimited else None,
         )
         records = await runtime.llm_calls.list_by_goal(result.goal.id)
+        if renderer is not None:
+            renderer.finish()
         return _print_result(result, records)
     finally:
         if runtime is not None:
@@ -777,6 +832,10 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--no-cloud-workers", action="store_true", help="本次目标禁止云端工蚁，只使用本地模型",
     )
+    run_parser.add_argument(
+        "--stream", action=argparse.BooleanOptionalAction, default=None,
+        help="流式输出最终答案与阶段状态；--no-stream 关闭（默认仅在交互终端自动开启）",
+    )
     resume_parser = subparsers.add_parser("resume", help="恢复暂停或中断的目标")
     resume_parser.add_argument("goal_id", help="目标 ID")
     usd_group = resume_parser.add_mutually_exclusive_group()
@@ -785,6 +844,10 @@ def build_parser() -> argparse.ArgumentParser:
     token_group = resume_parser.add_mutually_exclusive_group()
     token_group.add_argument("--add-budget-tokens", type=_non_negative_int, metavar="N", help="追加 Token 预算")
     token_group.add_argument("--tokens-unlimited", action="store_true", help="取消 Token 预算上限")
+    resume_parser.add_argument(
+        "--stream", action=argparse.BooleanOptionalAction, default=None,
+        help="流式输出最终答案与阶段状态；--no-stream 关闭（默认仅在交互终端自动开启）",
+    )
     status_parser = subparsers.add_parser("status", help="查看目标状态、预算与任务进度")
     status_parser.add_argument("goal_id", nargs="?", help="目标 ID；省略时列出最近目标")
     status_parser.add_argument("--limit", type=_non_negative_int, default=10, help="列出最近目标的数量")

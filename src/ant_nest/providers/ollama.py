@@ -34,6 +34,8 @@ from ant_nest.errors import (
 from ant_nest.providers.base import (
     ChatMessage,
     ChatProvider,
+    DeltaCallback,
+    FinishReason,
     LLMRequest,
     LLMResponse,
     MessageRole,
@@ -379,6 +381,79 @@ class OllamaProvider(ChatProvider):
         if not 200 <= response.status_code < 300:
             self._raise_for_error(response, request.model)
         return self._parse_response(response, request, latency_ms)
+
+    async def complete_stream(
+        self, request: LLMRequest, on_delta: DeltaCallback
+    ) -> LLMResponse:
+        """Stream an Ollama NDJSON chat completion and return its full response."""
+        if request.tools:
+            response = await self.complete(request)
+            if response.content:
+                await on_delta(response.content)
+            return response
+        payload = self._build_payload(request)
+        payload["stream"] = True
+        started = time.perf_counter()
+        content_parts: list[str] = []
+        reasoning_parts: list[str] = []
+        final_data: dict[str, Any] | None = None
+        raw_usage: dict[str, Any] | None = None
+        usage = TokenUsage()
+        finish_reason: FinishReason = FinishReason.UNKNOWN
+        model_name = request.model
+        try:
+            async with self._client.stream(
+                "POST", f"{self._base_url}/api/chat", json=payload, headers=self._headers()
+            ) as response:
+                if not 200 <= response.status_code < 300:
+                    await response.aread()
+                    self._raise_for_error(response, request.model)
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise OutputParseError(
+                            "Ollama 流式响应包含无法解析的 JSON"
+                        ) from exc
+                    if not isinstance(chunk, dict):
+                        continue
+                    raw_model = chunk.get("model")
+                    if isinstance(raw_model, str) and raw_model.strip():
+                        model_name = raw_model
+                    message = chunk.get("message")
+                    if isinstance(message, dict):
+                        text = message.get("content")
+                        if isinstance(text, str) and text:
+                            content_parts.append(text)
+                            await on_delta(text)
+                        thinking = message.get("thinking")
+                        if isinstance(thinking, str) and thinking:
+                            reasoning_parts.append(thinking)
+                    if chunk.get("done"):
+                        final_data = chunk
+                        usage, raw_usage = _parse_metrics(chunk)
+                        finish_reason = map_finish_reason(chunk.get("done_reason"))
+        except httpx.HTTPError as exc:
+            raise self._transport_error(exc, model=request.model, action="stream chat") from exc
+        latency_ms = max(0, int((time.perf_counter() - started) * 1000))
+        if final_data is None and not content_parts:
+            raise OutputParseError("Ollama 流式响应在结束前没有返回内容")
+        try:
+            return LLMResponse(
+                provider=self.name,
+                model=model_name,
+                content="".join(content_parts),
+                reasoning_content="".join(reasoning_parts) or None,
+                finish_reason=finish_reason,
+                usage=usage,
+                latency_ms=latency_ms,
+                raw_usage=raw_usage,
+            )
+        except ValidationError as exc:
+            first = exc.errors()[0].get("msg", "invalid") if exc.errors() else "invalid"
+            raise OutputParseError(f"Ollama 流式响应字段不符合契约: {first}") from exc
 
     async def list_models(self) -> list[OllamaModelInfo]:
         """Return models installed on the Ollama server (``GET /api/tags``)."""

@@ -13,6 +13,7 @@ budget-blocked stay ``VALIDATING`` for validation-only recovery on resume.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
 import time
@@ -30,6 +31,7 @@ from ant_nest.context.shared import materialize_shared_artifact
 from ant_nest.core.adaptive import AdaptiveConcurrency
 from ant_nest.core.control import cancel_goal
 from ant_nest.core.fast_path import should_use_direct_fast_path
+from ant_nest.core.progress import LiveStatus, ProgressCallback, ProgressEvent
 from ant_nest.errors import (
     AuthenticationError,
     BudgetExceededError,
@@ -84,6 +86,7 @@ class NestEngine:
         worker_executor: WorkerExecutor, router: ModelRouter,
         resource_guard: ResourceGuard | None = None,
         plugin_manager: PluginManager | None = None,
+        progress: ProgressCallback | None = None,
     ) -> None:
         self._settings = settings
         self._db = db
@@ -97,6 +100,7 @@ class NestEngine:
             else None
         )
         self._plugin_manager = plugin_manager
+        self._progress = progress
         self._goals = GoalRepository(db)
         self._plans = PlanRepository(db)
         self._tasks = TaskRepository(db)
@@ -126,6 +130,7 @@ class NestEngine:
             )
             await self._goals.create(goal)
             self._log("goal.created", goal=goal)
+            await self._emit_status(goal, LiveStatus.QUEUED, "目标已排队")
             return await self._drive(goal)
 
     async def resume_goal(
@@ -165,6 +170,7 @@ class NestEngine:
             goal = await self._prepare_resume(goal)
             if goal.is_terminal:
                 return await self._result(goal, final_path=self._final_path(goal))
+            await self._emit_status(goal, LiveStatus.QUEUED, "目标恢复排队中")
             return await self._drive(goal)
 
     # ------------------------------------------------------------------ lease/heartbeat
@@ -280,6 +286,7 @@ class NestEngine:
                 })
                 await self._goals.save(latest)
                 self._log("goal.resumed", goal=latest)
+            await self._emit_status(latest, LiveStatus.PLANNING, "蚁后正在规划")
             self._log("queen.plan.started", goal=latest)
             try:
                 draft = await self._queen.plan(latest, available_tools=self._available_tool_names())
@@ -303,6 +310,7 @@ class NestEngine:
             await self._goals.save(latest)
             self._log("goal.resumed", goal=latest)
 
+        await self._emit_status(latest, LiveStatus.RUNNING, "工蚁开始执行")
         latest = await self._validate_pending(latest)
         if latest.status is not GoalStatus.RUNNING:
             return await self._result(latest, final_path=self._final_path(latest))
@@ -336,7 +344,14 @@ class NestEngine:
                 content = accepted[0].content.strip()
                 self._log("synthesis.fast_path", goal=latest, extra={"task_count": 1})
             else:
-                content = await self._queen.synthesize(latest, tasks, accepted)
+                await self._emit_status(latest, LiveStatus.RUNNING, "蚁后正在生成最终答案")
+                delta = self._delta_callback(latest)
+                if delta is None:
+                    content = await self._queen.synthesize(latest, tasks, accepted)
+                else:
+                    content = await self._queen.synthesize(
+                        latest, tasks, accepted, on_delta=delta
+                    )
         except BudgetExceededError as exc:
             return await self._result(await self._pause_goal(latest, self._message(exc), stage="综合"))
         except Exception as exc:  # noqa: BLE001
@@ -376,8 +391,13 @@ class NestEngine:
         })
         await self._goals.save(latest)
         self._log("fast_path.started", goal=latest)
+        await self._emit_status(latest, LiveStatus.RUNNING, "快速回答模式：蚁后直接回答")
         try:
-            content = await self._queen.answer_direct(latest)
+            delta = self._delta_callback(latest)
+            if delta is None:
+                content = await self._queen.answer_direct(latest)
+            else:
+                content = await self._queen.answer_direct(latest, on_delta=delta)
         except BudgetExceededError as exc:
             return await self._result(
                 await self._pause_goal(latest, self._message(exc), stage="快速回答")
@@ -411,6 +431,7 @@ class NestEngine:
         })
         await self._goals.save(latest)
         self._log("goal.completed", goal=latest, extra={"artifact_id": final.id, "final_path": str(final_path)})
+        await self._emit_status(latest, LiveStatus.COMPLETED, "最终答案已完成并通过验收")
         return await self._result(latest, final_path=final_path)
 
     async def _persist_plan(self, goal: Goal, draft: PlanDraft) -> Goal:
@@ -470,6 +491,9 @@ class NestEngine:
                         goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
                     )
                     continue
+                await self._emit_status(
+                    goal, LiveStatus.REVIEWING, f"蚁后正在审核：{task.title}", task=task
+                )
                 try:
                     result = await self._queen.review(goal, task, draft)
                 except BudgetExceededError as exc:
@@ -918,6 +942,9 @@ class NestEngine:
                                 goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
                             )
                             return
+                        await self._emit_status(
+                            goal, LiveStatus.REVIEWING, f"蚁后正在审核：{task.title}", task=task
+                        )
                         try:
                             result = await self._queen.review(goal, task, draft)
                         except BudgetExceededError as exc:
@@ -1072,6 +1099,15 @@ class NestEngine:
                         extra={"error": f"{type(exc).__name__}: {exc}"[:300]},
                     )
             self._log("task.completed", goal=goal, task=completed, run=run, extra={"validation_score": result.score})
+            await self._emit_progress(ProgressEvent(
+                kind="partial",
+                status=LiveStatus.PARTIAL,
+                goal_id=goal.id,
+                task_id=task.id,
+                title=task.title,
+                text=accepted.content,
+                is_final=False,
+            ))
             return
 
         feedback = result.feedback.strip() or "; ".join(f"{i.code}: {i.message}" for i in result.issues)
@@ -1095,6 +1131,7 @@ class NestEngine:
                 await self._memory.save(entry)
         self._log("validation.rejected", goal=goal, task=updated, run=run,
                   extra={"next_status": updated.status.value, "attempts": task.attempts, "max_attempts": task.max_attempts})
+        await self._emit_status(goal, LiveStatus.RUNNING, "验收未通过，继续修订或重试")
 
     async def _handle_task_exception(self, *, goal: Goal, task: Task, run: TaskRun, exc: Exception) -> None:
         now = utc_now()
@@ -1124,6 +1161,44 @@ class NestEngine:
         self._log(event, goal=goal, task=updated, run=run, extra={"error_code": code, "error": message[:300]})
 
     # ------------------------------------------------------------------ helpers
+    async def _emit_progress(self, event: ProgressEvent) -> None:
+        callback = self._progress
+        if callback is None:
+            return
+        try:
+            result = callback(event)
+            if inspect.isawaitable(result):
+                await result
+        except Exception as exc:  # noqa: BLE001 - presentation must not break a goal
+            self._logger.warning(
+                "progress.emit_failed",
+                extra={"event": "progress.emit_failed", "error": f"{type(exc).__name__}: {exc}"[:300]},
+            )
+
+    async def _emit_status(
+        self, goal: Goal, status: LiveStatus, message: str, *, task: Task | None = None
+    ) -> None:
+        await self._emit_progress(ProgressEvent(
+            kind="status",
+            status=status,
+            goal_id=goal.id,
+            task_id=task.id if task is not None else None,
+            title=task.title if task is not None else None,
+            text=message,
+        ))
+
+    def _delta_callback(self, goal: Goal):
+        if self._progress is None:
+            return None
+
+        async def _on_delta(text: str) -> None:
+            if text:
+                await self._emit_progress(ProgressEvent(
+                    kind="delta", status=LiveStatus.RUNNING, goal_id=goal.id, text=text,
+                ))
+
+        return _on_delta
+
     def _available_tool_names(self) -> tuple[str, ...]:
         if self._plugin_manager is None:
             return ()
@@ -1165,6 +1240,7 @@ class NestEngine:
         })
         await self._goals.save(failed)
         self._log("goal.failed", goal=failed, extra={"error_code": failed.error_code})
+        await self._emit_status(failed, LiveStatus.FAILED, failed.error_message or "目标失败")
         return failed
 
     async def _fail(self, goal: Goal, error_code: str, error_message: str) -> RunResult:

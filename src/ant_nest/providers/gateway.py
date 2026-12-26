@@ -28,6 +28,7 @@ from ant_nest.config import Settings
 from ant_nest.errors import ProviderError
 from ant_nest.providers.base import (
     ChatProvider,
+    DeltaCallback,
     LLMRequest,
     LLMResponse,
 )
@@ -202,13 +203,22 @@ class LLMGateway:
         await self._provider.aclose()
 
     async def complete(
-        self, request: LLMRequest, *, context: GatewayContext
+        self, request: LLMRequest, *, context: GatewayContext,
+        on_delta: DeltaCallback | None = None,
     ) -> LLMResponse:
         """Call the provider with bounded retries and ledger/meter integration."""
         max_attempts = self._retry_policy.max_retries + 1
         for attempt_index in range(max_attempts):
             ticket: ReservationTicket | None = None
             retry_delay: float | None = None
+            stream_emitted = False
+
+            async def _emit_delta(text: str) -> None:
+                nonlocal stream_emitted
+                stream_emitted = True
+                assert on_delta is not None
+                await on_delta(text)
+
             permit = (
                 self._request_gate.permit(provider=self._provider.name, model=request.model)
                 if self._request_gate is not None
@@ -227,7 +237,10 @@ class LLMGateway:
                 started_at = utc_now()
                 started_perf = time.perf_counter()
                 try:
-                    response = await self._provider.complete(request)
+                    if on_delta is not None:
+                        response = await self._provider.complete_stream(request, _emit_delta)
+                    else:
+                        response = await self._provider.complete(request)
                 except Exception as exc:
                     finished_at = _monotonic_finish(started_at)
                     duration_ms = _duration_ms(started_perf)
@@ -243,7 +256,9 @@ class LLMGateway:
                             duration_ms=duration_ms,
                         )
                     )
-                    if not self._can_retry(exc, attempt_index):
+                    if not self._can_retry(exc, attempt_index) or (
+                        on_delta is not None and stream_emitted
+                    ):
                         raise
                     retry_delay = self._retry_policy.delay_seconds(
                         attempt_index,

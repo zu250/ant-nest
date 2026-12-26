@@ -5,6 +5,7 @@ from __future__ import annotations
 from ant_nest.providers.base import (
     ChatMessage,
     ChatProvider,
+    DeltaCallback,
     FinishReason,
     LLMRequest,
     LLMResponse,
@@ -29,6 +30,7 @@ from ant_nest.providers.ollama import OllamaModelInfo, OllamaProvider
 __all__ = [
     "ChatMessage",
     "ChatProvider",
+    "DeltaCallback",
     "FinishReason",
     "LLMRequest",
     "LLMResponse",

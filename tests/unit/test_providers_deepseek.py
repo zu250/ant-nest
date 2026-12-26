@@ -569,3 +569,40 @@ async def test_malformed_success_responses_raise_output_parse_error(
     with pytest.raises(OutputParseError, match=message_part):
         async with _provider(handler) as provider:
             await provider.complete(_request())
+
+
+async def test_complete_stream_emits_sse_deltas_and_usage() -> None:
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content.decode("utf-8"))
+        chunks = [
+            {"id": "chatcmpl-stream", "model": "deepseek-flash",
+             "choices": [{"delta": {"content": "你"}, "finish_reason": None}]},
+            {"id": "chatcmpl-stream", "model": "deepseek-flash",
+             "choices": [{"delta": {"content": "好"}, "finish_reason": None}]},
+            {"id": "chatcmpl-stream", "model": "deepseek-flash",
+             "choices": [{"delta": {}, "finish_reason": "stop"}]},
+            {"id": "chatcmpl-stream", "model": "deepseek-flash", "choices": [],
+             "usage": {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}},
+        ]
+        body = "".join(f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n" for chunk in chunks)
+        body += "data: [DONE]\n\n"
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode("utf-8"))
+
+    async with _provider(handler) as provider:
+        deltas: list[str] = []
+
+        async def on_delta(text: str) -> None:
+            deltas.append(text)
+
+        response = await provider.complete_stream(_request(max_tokens=16), on_delta)
+
+    assert captured["body"]["stream"] is True
+    assert captured["body"]["stream_options"] == {"include_usage": True}
+    assert deltas == ["你", "好"]
+    assert response.content == "你好"
+    assert response.finish_reason is FinishReason.STOP
+    assert response.request_id == "chatcmpl-stream"
+    assert response.usage.input_tokens == 10
+    assert response.usage.output_tokens == 2

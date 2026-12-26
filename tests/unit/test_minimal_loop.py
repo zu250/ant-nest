@@ -112,7 +112,8 @@ class FakeQueen:
         return ValidationResult(approved=True, score=95, feedback="通过验收")
 
     async def synthesize(
-        self, goal: Goal, tasks: Sequence[Task], artifacts: Sequence[Artifact]
+        self, goal: Goal, tasks: Sequence[Task], artifacts: Sequence[Artifact],
+        *, on_delta: Any = None,
     ) -> str:
         self.synthesize_calls += 1
         return "# 最终交付物\n\n" + "\n\n".join(artifact.content for artifact in artifacts)
@@ -221,6 +222,7 @@ async def _make_engine(
     *,
     reject_contents: set[str] | None = None,
     resource_guard: Any = None,
+    progress: Any = None,
     **settings_overrides: Any,
 ) -> tuple[Database, RecordingGateway, FakeQueen, NestEngine]:
     settings = _settings(tmp_path, **settings_overrides)
@@ -242,6 +244,7 @@ async def _make_engine(
         worker_executor=WorkerExecutor(settings),
         router=router,  # type: ignore[arg-type]
         resource_guard=resource_guard,
+        progress=progress,
     )
     return db, gateway, queen, engine
 
@@ -555,6 +558,40 @@ async def test_identical_validated_task_context_hits_result_cache(tmp_path: Path
         await db.close()
 
 
+async def test_engine_emits_live_statuses_and_partial_events(tmp_path: Path) -> None:
+    events: list[Any] = []
+
+    async def sink(event: Any) -> None:
+        events.append(event)
+
+    db, gateway, _, engine = await _make_engine(
+        tmp_path,
+        _two_task_plan(),
+        [
+            _response(_worker_json("T1摘要", "T1成果正文")),
+            _response(_worker_json("T2摘要", "T2成果正文")),
+        ],
+        progress=sink,
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="写一份测试报告", title="测试报告", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        statuses = [event.status.value for event in events if event.kind == "status"]
+        assert "QUEUED" in statuses and "PLANNING" in statuses
+        assert "RUNNING" in statuses and "REVIEWING" in statuses
+        assert statuses[-1] == "COMPLETED"
+        partials = [event for event in events if event.kind == "partial"]
+        assert len(partials) == 2
+        assert all(event.is_final is False for event in partials)
+        assert {event.text for event in partials} == {"T1成果正文", "T2成果正文"}
+        assert all(event.status.value == "PARTIAL" for event in partials)
+    finally:
+        await db.close()
+
+
 async def test_worker_slot_is_released_while_validation_is_running(tmp_path: Path) -> None:
     db, gateway, queen, engine = await _make_engine(
         tmp_path,
@@ -666,6 +703,42 @@ async def test_engine_uses_adaptive_capacity_for_local_dispatch(tmp_path: Path) 
         assert result.goal.status is GoalStatus.COMPLETED
         assert guard.calls >= 1
         assert len(gateway.calls) == 1
+    finally:
+        await db.close()
+
+
+async def test_direct_fast_path_emits_streamed_deltas(tmp_path: Path) -> None:
+    events: list[Any] = []
+
+    async def sink(event: Any) -> None:
+        events.append(event)
+
+    db, _, queen, engine = await _make_engine(
+        tmp_path, _single_task_plan(), [], progress=sink
+    )
+
+    async def answer_direct(goal: Goal, *, on_delta: Any = None) -> str:
+        assert on_delta is not None
+        await on_delta("直接")
+        await on_delta("回答")
+        return "直接回答"
+
+    queen.answer_direct = answer_direct  # type: ignore[attr-defined]
+    try:
+        result = await engine.run_goal(
+            GoalCreate(
+                prompt="用三句话说明太阳能的优势",
+                title="太阳能优势",
+                allow_cloud_workers=False,
+            )
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert result.final_path is not None
+        assert result.final_path.read_text(encoding="utf-8") == "直接回答"
+        deltas = [event for event in events if event.kind == "delta"]
+        assert [event.text for event in deltas] == ["直接", "回答"]
+        assert all(event.is_final is False for event in deltas)
     finally:
         await db.close()
 

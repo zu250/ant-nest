@@ -575,3 +575,33 @@ async def test_preload_uses_empty_generate_request_and_updates_keep_alive() -> N
     }
     assert "messages" not in preload_body
     assert captured[1][1]["keep_alive"] == "2m"
+
+
+async def test_complete_stream_emits_ndjson_deltas_and_metrics() -> None:
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content.decode("utf-8"))
+        lines = [
+            {"model": "qwen3:4b", "message": {"role": "assistant", "content": "你"}, "done": False},
+            {"model": "qwen3:4b", "message": {"role": "assistant", "content": "好"}, "done": False},
+            {"model": "qwen3:4b", "message": {"role": "assistant", "content": ""}, "done": True,
+             "done_reason": "stop", "prompt_eval_count": 10, "eval_count": 2},
+        ]
+        body = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
+        return httpx.Response(200, headers={"content-type": "application/x-ndjson"}, content=body.encode("utf-8"))
+
+    async with _provider(handler) as provider:
+        deltas: list[str] = []
+
+        async def on_delta(text: str) -> None:
+            deltas.append(text)
+
+        response = await provider.complete_stream(_request(max_tokens=16), on_delta)
+
+    assert captured["body"]["stream"] is True
+    assert deltas == ["你", "好"]
+    assert response.content == "你好"
+    assert response.finish_reason is FinishReason.STOP
+    assert response.usage.input_tokens == 10
+    assert response.usage.output_tokens == 2

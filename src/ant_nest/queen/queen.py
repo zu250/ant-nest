@@ -19,6 +19,7 @@ from ant_nest.config import ReasoningEffort, Settings
 from ant_nest.errors import AntNestError, OutputParseError, PlanValidationError
 from ant_nest.providers.base import (
     ChatMessage,
+    DeltaCallback,
     FinishReason,
     LLMRequest,
     MessageRole,
@@ -205,6 +206,8 @@ class Queen:
         goal: Goal,
         tasks: Sequence[Task],
         artifacts: Sequence[Artifact],
+        *,
+        on_delta: DeltaCallback | None = None,
     ) -> str:
         """Combine accepted task artifacts into the final Markdown deliverable."""
         if not artifacts:
@@ -238,7 +241,9 @@ class Queen:
             reasoning_effort=self._settings.queen_synthesis_reasoning_effort,
             response_format=ResponseFormat.TEXT,
         )
-        response = await self._gateway.complete(request, context=context)
+        response = await self._gateway.complete(
+            request, context=context, on_delta=on_delta
+        )
         if response.finish_reason is FinishReason.LENGTH:
             raise OutputParseError(
                 "蚁后最终综合输出因达到长度上限被截断",
@@ -251,7 +256,9 @@ class Queen:
             )
         return content
 
-    async def answer_direct(self, goal: Goal) -> str:
+    async def answer_direct(
+        self, goal: Goal, *, on_delta: DeltaCallback | None = None
+    ) -> str:
         """Answer a short, self-contained goal in a single Queen call.
 
         This is the simple-goal fast path: it skips planning, workers, review
@@ -273,7 +280,9 @@ class Queen:
         # Keep the existing ledger purpose contract; the fast path is a final
         # answer without changing the database enum.
         context = GatewayContext(goal_id=goal.id, purpose=LLMPurpose.QUEEN_SYNTHESIZE)
-        response = await self._gateway.complete(request, context=context)
+        response = await self._gateway.complete(
+            request, context=context, on_delta=on_delta
+        )
         if response.finish_reason is FinishReason.LENGTH:
             raise OutputParseError(
                 "蚁后快速回答因达到长度上限被截断",

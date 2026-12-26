@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     fast_path_enabled: bool = True
     fast_path_max_prompt_chars: int = Field(default=180, ge=1, le=10000)
     fast_path_max_tokens: int = Field(default=2048, ge=1, le=393216)
+    streaming_enabled: bool = True
 
     # ------------------------------------------------------------------ context / shared memory
     context_summary_first: bool = True
@@ -354,6 +355,7 @@ class Settings(BaseSettings):
             "queen_synthesis_thinking": self.queen_synthesis_thinking,
             "single_task_fast_synthesis": self.single_task_fast_synthesis,
             "fast_path_enabled": self.fast_path_enabled,
+            "streaming_enabled": self.streaming_enabled,
             "task_cache_enabled": self.task_cache_enabled,
             "context_summary_first": self.context_summary_first,
             "adaptive_concurrency_enabled": self.adaptive_concurrency_enabled,
