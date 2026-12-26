@@ -1,0 +1,343 @@
+/**
+ * DSH Host-only bundle: expose the local ANT NEST Python engine as tools.
+ *
+ * The bundle has no dependency on DSH runtime packages. It spawns the
+ * project's own Python environment (`.venv`) with `python -m ant_nest`.
+ */
+
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const name = 'ant-nest-dsh';
+export const inject = ['tools'];
+
+const pluginDir = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_TIMEOUT_MS = 1_800_000;
+const MAX_OUTPUT_CHARS = 12_000;
+
+function positiveTimeout(value, fallback) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error('ANT NEST: timeoutMs 必须是正数');
+  }
+  return Math.trunc(value);
+}
+
+function resolveProject(config) {
+  const explicit = config.projectRoot ?? process.env.ANT_NEST_HOME;
+  const candidates = [];
+  if (typeof explicit === 'string' && explicit.trim() !== '') {
+    candidates.push(resolve(explicit.trim()));
+  }
+  // dsh-plugin/ sits inside the ANT NEST repository. A linked local install
+  // therefore finds the project without machine-specific configuration.
+  candidates.push(resolve(pluginDir, '..'));
+  candidates.push(process.cwd());
+  for (const candidate of candidates) {
+    if (
+      existsSync(join(candidate, 'pyproject.toml'))
+      && existsSync(join(candidate, 'src', 'ant_nest'))
+    ) {
+      return candidate;
+    }
+  }
+  throw new Error(
+    'ANT NEST: 找不到项目根目录。请设置环境变量 ANT_NEST_HOME 或在 DSH 插件配置中设置 projectRoot。',
+  );
+}
+
+function resolvePython(config, projectRoot) {
+  const configured = config.pythonPath ?? process.env.ANT_NEST_PYTHON;
+  if (typeof configured === 'string' && configured.trim() !== '') {
+    const value = configured.trim();
+    return isAbsolute(value) ? value : resolve(projectRoot, value);
+  }
+  const venvPython = join(
+    projectRoot,
+    '.venv',
+    process.platform === 'win32' ? 'Scripts' : 'bin',
+    process.platform === 'win32' ? 'python.exe' : 'python',
+  );
+  if (existsSync(venvPython)) return venvPython;
+  return process.platform === 'win32' ? 'python' : 'python3';
+}
+
+function createRuntime(config) {
+  const settings = config ?? {};
+  const projectRoot = resolveProject(settings);
+  const pythonPath = resolvePython(settings, projectRoot);
+  const timeoutMs = positiveTimeout(settings.timeoutMs, DEFAULT_TIMEOUT_MS);
+  const env = {
+    ...process.env,
+    PYTHONUTF8: '1',
+    // Keep CLI stdout compact for the model. Detailed logs still go to data/logs.
+    ANT_LOG_TO_CONSOLE: 'false',
+  };
+
+  function runCli(args, signal) {
+    return new Promise((resolvePromise, rejectPromise) => {
+      execFile(
+        pythonPath,
+        ['-m', 'ant_nest', ...args],
+        {
+          cwd: projectRoot,
+          env,
+          encoding: 'utf8',
+          timeout: timeoutMs,
+          maxBuffer: 8 * 1024 * 1024,
+          windowsHide: true,
+          signal,
+        },
+        (error, stdout, stderr) => {
+          if (error && (error.name === 'AbortError' || signal?.aborted)) {
+            rejectPromise(error);
+            return;
+          }
+          if (error && typeof error.code === 'string') {
+            rejectPromise(new Error(
+              `ANT NEST 无法启动 Python（${pythonPath}）：${error.message}`,
+            ));
+            return;
+          }
+          const code = error && typeof error.code === 'number' ? error.code : error ? 1 : 0;
+          resolvePromise({
+            code,
+            timedOut: Boolean(error && error.killed),
+            signal: error?.signal ?? null,
+            stdout: String(stdout ?? ''),
+            stderr: String(stderr ?? ''),
+          });
+        },
+      );
+    });
+  }
+
+  return { projectRoot, pythonPath, timeoutMs, runCli };
+}
+
+function clip(text) {
+  if (text.length <= MAX_OUTPUT_CHARS) return text;
+  return `${text.slice(0, MAX_OUTPUT_CHARS)}\n…（输出过长，已截断）`;
+}
+
+function outputText(stdout, stderr) {
+  const parts = [];
+  const out = stdout.trim();
+  const err = stderr.trim();
+  if (out) parts.push(out);
+  if (err) parts.push(`[stderr]\n${err}`);
+  return clip(parts.join('\n') || '（ANT NEST 没有输出）');
+}
+
+function failMessage(result, label) {
+  if (result.timedOut) {
+    return `${label}超时（timeoutMs）。目标可能仍在运行；请用 ant_nest_status 查看状态。\n${outputText(result.stdout, result.stderr)}`;
+  }
+  return `${label}失败（exit ${result.code}）。\n${outputText(result.stdout, result.stderr)}`;
+}
+
+function ensureString(value, field, { required = true } = {}) {
+  if (value === undefined && !required) return undefined;
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`ANT NEST: 参数 ${field} 必须是非空字符串`);
+  }
+  if (value.length > 20_000) {
+    throw new Error(`ANT NEST: 参数 ${field} 过长`);
+  }
+  return value.trim();
+}
+
+function optionalBudget(value, field) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new Error(`ANT NEST: 参数 ${field} 必须是非负数字`);
+  }
+  return value;
+}
+
+function optionalTokens(value, field) {
+  if (value === undefined) return undefined;
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`ANT NEST: 参数 ${field} 必须是非负整数`);
+  }
+  return value;
+}
+
+const OUTPUT = {
+  schema: { type: 'string' },
+  render: (_args, value) => [{ type: 'text', text: String(value) }],
+};
+
+const HOST = 'independent';
+
+export function apply(ctx, config = {}) {
+  const runtime = createRuntime(config);
+  const { timeoutMs } = runtime;
+
+  async function runGoal(cliArgs, exec, label) {
+    const result = await runtime.runCli(cliArgs, exec.signal);
+    if (result.code === 0) return outputText(result.stdout, result.stderr);
+    if (result.code === 2) {
+      return `ANT NEST 已暂停（预算不足或需追加预算）。\n${outputText(result.stdout, result.stderr)}`;
+    }
+    throw new Error(failMessage(result, label));
+  }
+
+  const runTool = {
+    name: 'ant_nest_run',
+    host: HOST,
+    timeoutMs,
+    isConcurrencySafe: () => false,
+    description:
+      '运行一个 ANT NEST 目标并等待完成。蚁后使用 DeepSeek 拆解、验收和综合；工蚁优先用本地 Ollama，回退 DeepSeek 云端。'
+      + '可能产生真实模型费用，可用 budget_usd/token_budget 限制；返回目标 ID、任务进度、最终结果和已记账成本。'
+      + '如果返回已暂停（预算），可调用 ant_nest_resume 追加预算后恢复。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        goal: { type: 'string', description: '要用 ANT NEST 完成的目标（自然语言）。' },
+        budget_usd: { type: 'number', description: '可选。本次目标的美元预算上限，0 表示不限。' },
+        token_budget: { type: 'integer', description: '可选。本次目标的 Token 预算上限，0 表示不限。' },
+        no_cloud_workers: { type: 'boolean', description: '可选。为 true 时禁止云端工蚁，只使用本地 Ollama。' },
+      },
+      required: ['goal'],
+    },
+    output: OUTPUT,
+    async execute(args, exec) {
+      const goal = ensureString(args.goal, 'goal');
+      const budget = optionalBudget(args.budget_usd, 'budget_usd');
+      const tokens = optionalTokens(args.token_budget, 'token_budget');
+      const cliArgs = ['run', goal];
+      if (budget !== undefined) cliArgs.push('--budget-usd', String(budget));
+      if (tokens !== undefined) cliArgs.push('--token-budget', String(tokens));
+      if (args.no_cloud_workers === true) cliArgs.push('--no-cloud-workers');
+      return runGoal(cliArgs, exec, 'ANT NEST 运行');
+    },
+  };
+
+  const demoTool = {
+    name: 'ant_nest_demo',
+    host: HOST,
+    timeoutMs: Math.min(timeoutMs, 300_000),
+    isConcurrencySafe: () => false,
+    description:
+      '用固定假响应的 offline_demo Provider 运行 ANT NEST 离线演示，不联网、不需要 API Key、不产生模型费用。'
+      + '用于验证 DSH 插件到 ANT NEST 的调用链路和完整流程；结果明确标注为演示。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        goal: { type: 'string', description: '演示目标（自然语言）。' },
+      },
+      required: ['goal'],
+    },
+    output: OUTPUT,
+    async execute(args, exec) {
+      const goal = ensureString(args.goal, 'goal');
+      return runGoal(
+        ['--env-file', 'config/demo.env', 'run', goal],
+        exec,
+        'ANT NEST 离线演示',
+      );
+    },
+  };
+
+  const statusTool = {
+    name: 'ant_nest_status',
+    host: HOST,
+    timeoutMs: Math.min(timeoutMs, 120_000),
+    isConcurrencySafe: () => true,
+    description: '查看 ANT NEST 目标状态：省略 goal_id 时列出最近目标；提供 goal_id 时显示状态、预算、任务和最终交付物路径。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        goal_id: { type: 'string', description: '可选。ANT NEST 目标 ID。' },
+      },
+      required: [],
+    },
+    output: OUTPUT,
+    async execute(args, exec) {
+      const goalId = ensureString(args.goal_id, 'goal_id', { required: false });
+      const cliArgs = goalId ? ['status', goalId] : ['status', '--limit', '10'];
+      const result = await runtime.runCli(cliArgs, exec.signal);
+      if (result.code !== 0) throw new Error(failMessage(result, 'ANT NEST 状态查询'));
+      return outputText(result.stdout, result.stderr);
+    },
+  };
+
+  const exportTool = {
+    name: 'ant_nest_export',
+    host: HOST,
+    timeoutMs: Math.min(timeoutMs, 120_000),
+    isConcurrencySafe: () => true,
+    description: '把指定 ANT NEST 目标导出为 Markdown（默认）或 JSON 报告，写入项目 data/exports 目录，并返回文件路径。不需要 API Key。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        goal_id: { type: 'string', description: '要导出的 ANT NEST 目标 ID。' },
+        format: { type: 'string', enum: ['md', 'json'], description: '可选。报告格式，默认 md。' },
+      },
+      required: ['goal_id'],
+    },
+    output: OUTPUT,
+    async execute(args, exec) {
+      const goalId = ensureString(args.goal_id, 'goal_id');
+      const format = args.format === undefined ? 'md' : args.format;
+      if (format !== 'md' && format !== 'json') {
+        throw new Error('ANT NEST: 参数 format 只能是 md 或 json');
+      }
+      const result = await runtime.runCli(['export', goalId, '--format', format], exec.signal);
+      if (result.code !== 0) throw new Error(failMessage(result, 'ANT NEST 导出'));
+      return outputText(result.stdout, result.stderr);
+    },
+  };
+
+  const resumeTool = {
+    name: 'ant_nest_resume',
+    host: HOST,
+    timeoutMs,
+    isConcurrencySafe: () => false,
+    description:
+      '恢复一个因预算不足而暂停的 ANT NEST 目标。可追加美元/Token 预算、取消预算上限，或在不改预算的情况下继续（用于中断恢复）。'
+      + 'add_budget_usd 与 usd_unlimited 不能同时使用；add_budget_tokens 与 tokens_unlimited 不能同时使用。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        goal_id: { type: 'string', description: '要恢复的 ANT NEST 目标 ID。' },
+        add_budget_usd: { type: 'number', description: '可选。追加的美元预算（非负）。' },
+        add_budget_tokens: { type: 'integer', description: '可选。追加的 Token 预算（非负整数）。' },
+        usd_unlimited: { type: 'boolean', description: '可选。为 true 时取消美元预算上限。' },
+        tokens_unlimited: { type: 'boolean', description: '可选。为 true 时取消 Token 预算上限。' },
+      },
+      required: ['goal_id'],
+    },
+    output: OUTPUT,
+    async execute(args, exec) {
+      const goalId = ensureString(args.goal_id, 'goal_id');
+      const addUsd = optionalBudget(args.add_budget_usd, 'add_budget_usd');
+      const addTokens = optionalTokens(args.add_budget_tokens, 'add_budget_tokens');
+      if (args.usd_unlimited === true && addUsd !== undefined) {
+        throw new Error('ANT NEST: add_budget_usd 与 usd_unlimited 不能同时使用');
+      }
+      if (args.tokens_unlimited === true && addTokens !== undefined) {
+        throw new Error('ANT NEST: add_budget_tokens 与 tokens_unlimited 不能同时使用');
+      }
+      const cliArgs = ['resume', goalId];
+      if (addUsd !== undefined) cliArgs.push('--add-budget-usd', String(addUsd));
+      if (args.usd_unlimited === true) cliArgs.push('--usd-unlimited');
+      if (addTokens !== undefined) cliArgs.push('--add-budget-tokens', String(addTokens));
+      if (args.tokens_unlimited === true) cliArgs.push('--tokens-unlimited');
+      return runGoal(cliArgs, exec, 'ANT NEST 恢复');
+    },
+  };
+
+  for (const tool of [runTool, demoTool, statusTool, exportTool, resumeTool]) {
+    ctx.effect(() => ctx.tools.register(tool));
+  }
+}

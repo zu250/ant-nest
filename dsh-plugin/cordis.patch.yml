@@ -1,0 +1,4 @@
+- insert:
+    - id: ant-nest-dsh
+      name: dsh-plugin-ant-nest
+      config: {}

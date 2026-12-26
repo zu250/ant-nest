@@ -51,7 +51,7 @@ $skipDirectoryNames = @(
     "__pycache__", ".pytest_cache", ".git", ".mypy_cache", ".ruff_cache",
     ".venv", "data", "dist"
 )
-$dirs = @("config", "plugins", "scripts", "src", "tests")
+$dirs = @("config", "plugins", "scripts", "src", "tests", "dsh-plugin")
 foreach ($dir in $dirs) {
     $sourceDir = Join-Path $projectRoot $dir
     if (-not (Test-Path $sourceDir -PathType Container)) {
@@ -97,5 +97,5 @@ $size = (Get-Item $zipPath).Length
 Write-Host "Release package created: $zipPath"
 Write-Host "Version: $version"
 Write-Host "Size: $size bytes"
-Write-Host "Contents: README.md, LICENSE, pyproject.toml, .env.example, start.bat, config/, plugins/, scripts/, src/, tests/"
+Write-Host "Contents: README.md, LICENSE, pyproject.toml, .env.example, start.bat, config/, plugins/, scripts/, src/, tests/, dsh-plugin/"
 Write-Host "Excluded: .env, .venv/, data/, dist/, caches, __pycache__, pytest temp directories"

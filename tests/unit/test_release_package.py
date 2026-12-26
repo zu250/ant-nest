@@ -89,6 +89,8 @@ def test_build_release_creates_clean_archive(tmp_path: Path) -> None:
             "scripts/start.ps1",
             "scripts/build_release.ps1",
             "scripts/register_goal_task.ps1",
+            "dsh-plugin/index.js",
+            "dsh-plugin/package.json",
             "src/ant_nest/cli.py",
             "src/ant_nest/core/engine.py",
             "tests/unit/test_engine_lease.py",

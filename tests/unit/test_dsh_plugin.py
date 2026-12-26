@@ -1,0 +1,51 @@
+"""Static contract checks for the DSH Host-only bundle."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "dsh-plugin"
+
+
+def test_dsh_bundle_manifest_and_metadata() -> None:
+    package = json.loads((PLUGIN / "package.json").read_text(encoding="utf-8"))
+    assert package["name"] == "dsh-plugin-ant-nest"
+    assert package["type"] == "module"
+    assert package["exports"]["."] == "./index.js"
+    assert package["dsh"]["bundle"]["patch"] == "./cordis.patch.yml"
+    assert package["engines"]["dsh"] == "^0.3.0-rc.5"
+    assert "index.js" in package["files"]
+    assert "icon.svg" in package["files"]
+
+    patch = (PLUGIN / "cordis.patch.yml").read_text(encoding="utf-8")
+    assert "- insert:" in patch
+    assert "id: ant-nest-dsh" in patch
+    assert "name: dsh-plugin-ant-nest" in patch
+
+    for locale in ("en.json", "zh.json"):
+        meta = json.loads((PLUGIN / "locale" / locale).read_text(encoding="utf-8"))["meta"]
+        assert meta["title"]
+        assert meta["description"]
+        assert "ant_nest_run" in meta["description"]
+
+    icon = (PLUGIN / "icon.svg").read_text(encoding="utf-8")
+    assert icon.lstrip().startswith("<svg")
+    assert (PLUGIN / "README.md").is_file()
+
+
+def test_dsh_bundle_exposes_expected_tools() -> None:
+    source = (PLUGIN / "index.js").read_text(encoding="utf-8")
+    for tool_name in (
+        "ant_nest_run",
+        "ant_nest_demo",
+        "ant_nest_status",
+        "ant_nest_export",
+        "ant_nest_resume",
+    ):
+        assert f"name: '{tool_name}'" in source
+    assert "inject = ['tools']" in source
+    assert "ctx.tools.register(tool)" in source
+    assert "execFile(" in source
+    assert "ANT_LOG_TO_CONSOLE: 'false'" in source
