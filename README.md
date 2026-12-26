@@ -155,6 +155,16 @@ python -m ant_nest perf <goal_id> --json
 
 当前性能账本汇总阶段耗时、各模型调用次数、云端 input/output/cached/reasoning Token，以及 Ollama 冷/热加载与 prompt/gen 计时。首次响应、工蚁排队和资源采样尚需后续持久化事件才能获得。
 
+### 智能并行调度
+
+- **DAG 就绪队列**：每个任务只在其直接依赖全部 `completed` 后才进入 READY；调度器在任一工蚁完成或释放槽位时立即被事件唤醒，不等待整批任务。依赖失败时会传播取消未开始的后续任务。
+- **动态本地并发**：`AdaptiveConcurrency` 在 `ANT_MAX_LOCAL_WORKERS` 硬上限内，结合 CPU/内存/GPU 利用率/显存余量、模型是否已有计时样本（冷启动先只开 1 个槽）、最近一次本地耗时是否显著变慢以及 READY 等待数量动态决定有效并发。资源准入仍由 `ResourceGuard` 兜底；4GB 显存示例配置下有效并发仍为 1。若要允许同一本地模型超过 1 个并发请求，需同时提高 `ANT_MAX_LOCAL_WORKERS` 和 `ANT_MODEL_QUEUE_LOCAL_LIMIT`，并让自适应采样通过。
+- **独立模型请求队列**：`ModelRequestGate` 为每个 `(provider, model)` 建立独立信号量，按 cloud（DeepSeek）/local（Ollama）/other 三类使用不同上限；规划、验收、综合、工蚁和插件 Provider 的所有模型请求都经过同一队列。队列等待发生在真正请求前，错误重试退避不占用队列槽。
+- **快速路径**：`ANT_FAST_PATH_ENABLED=true` 时，短小、自包含、无工具/约束/文件等意图的简单问题由蚁后一次调用直接回答，不规划、不启动工蚁、不验收、不综合；分类器保守，不满足时自动走完整 DAG 流程。单任务已验收成果仍跳过综合（上一节）。
+- **超时与部分交付**：每个工蚁尝试受 `ANT_TASK_TIMEOUT_SECONDS` 限制（0 关闭），超时进入原有有限重试；`ANT_ALLOW_PARTIAL_RESULTS=true` 时，一个分支永久失败只取消它的下游，独立分支继续，最终交付已验收部分并附未完成任务说明。默认仍保持原失败即停止语义。
+
+Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；仍只发送该任务的上游成果和去重后的共享记忆，不携带完整聊天历史。可用 `python -m ant_nest perf <goal_id>` 对照改动前后每阶段及每个任务的云端输入/输出 Token。
+
 ## DSH 插件
 
 仓库中的 [`dsh-plugin/`](dsh-plugin/README.md) 是一个 Host-only DSH bundle，在当前 DSH 中提供以下工具：
@@ -191,7 +201,7 @@ python -m ant_nest --env-file config\demo.env run "<目标>"
 
 ## 配置摘要
 
-完整配置和注释见 [`.env.example`](.env.example)。
+基础配置示例见 [`.env.example`](.env.example)；新增调度与快速路径配置见下表。
 
 | 配置 | 作用 |
 |---|---|
@@ -205,6 +215,12 @@ python -m ant_nest --env-file config\demo.env run "<目标>"
 | `ANT_OLLAMA_KEEP_ALIVE` | Ollama 模型空闲保留时间（默认 `30m`；减少冷启动加载） |
 | `ANT_SINGLE_TASK_FAST_SYNTHESIS` | 单任务验收通过后直接交付，跳过额外综合调用（默认 `true`） |
 | `ANT_QUEEN_SYNTHESIS_THINKING` / `ANT_QUEEN_SYNTHESIS_REASONING_EFFORT` | 综合阶段独立的思考开关与强度（默认关闭） |
+| `ANT_FAST_PATH_ENABLED` | 简单问题由蚁后单次直答（默认 `true`） |
+| `ANT_FAST_PATH_MAX_PROMPT_CHARS` / `ANT_FAST_PATH_MAX_TOKENS` | 快速路径长度阈值与输出上限（默认 180 / 2048） |
+| `ANT_TASK_TIMEOUT_SECONDS` | 单次工蚁任务超时秒数，`0` 关闭（默认 900） |
+| `ANT_ALLOW_PARTIAL_RESULTS` | 允许独立分支在部分任务失败后交付已验收部分（默认 `false`） |
+| `ANT_ADAPTIVE_CONCURRENCY_ENABLED` / `ANT_GPU_HIGH_PERCENT` / `ANT_LOCAL_SLOWDOWN_RATIO` | 动态本地并发开关、GPU 利用率阈值、本地变慢倍率 |
+| `ANT_MODEL_QUEUE_CLOUD_LIMIT` / `ANT_MODEL_QUEUE_LOCAL_LIMIT` / `ANT_MODEL_QUEUE_OTHER_LIMIT` | 每个云端/本地/其他模型的独立请求并发上限 |
 | `ANT_ENGINE_LEASE_TTL_SECONDS` / `ANT_HEARTBEAT_INTERVAL_SECONDS` | 单引擎租约 TTL 与心跳续期间隔 |
 | `ANT_ENABLED_PLUGINS` / `ANT_PLUGIN_DIRS` | 启用插件白名单与搜索目录（默认 []，不加载插件） |
 | `ANT_QUEEN_PROVIDER` / `ANT_CLOUD_WORKER_PROVIDER` | 内置 `deepseek`/`ollama` 或 Provider 插件名 |

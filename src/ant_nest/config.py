@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     queen_synthesis_reasoning_effort: ReasoningEffort = "none"
     # A single accepted task artifact is already the deliverable; skip rewriting it.
     single_task_fast_synthesis: bool = True
+    # Short, self-contained goals can be answered by the Queen in one call.
+    fast_path_enabled: bool = True
+    fast_path_max_prompt_chars: int = Field(default=180, ge=1, le=10000)
+    fast_path_max_tokens: int = Field(default=2048, ge=1, le=393216)
 
     verifier_model: str = "deepseek-flash"
     verifier_thinking: bool = False
@@ -127,12 +131,20 @@ class Settings(BaseSettings):
     max_tasks: int = Field(default=24, ge=1, le=100)
     max_task_attempts: int = Field(default=3, ge=1, le=5)
     plan_repair_attempts: int = Field(default=1, ge=0, le=3)
+    task_timeout_seconds: float = Field(default=900.0, ge=0.0, le=86400.0)
+    allow_partial_results: bool = False
     require_llm_review: bool = True
     tool_max_steps: int = Field(default=4, ge=0, le=10)
     tool_timeout_seconds: float = Field(default=10.0, gt=0.0, le=300.0)
     tool_max_calls_per_run: int = Field(default=8, ge=0, le=100)
     validator_timeout_seconds: float = Field(default=30.0, gt=0.0, le=600.0)
     scheduler_tick_seconds: float = Field(default=1.0, ge=0.05, le=30.0)
+    adaptive_concurrency_enabled: bool = True
+    gpu_high_percent: float = Field(default=85.0, gt=0.0, le=100.0)
+    local_slowdown_ratio: float = Field(default=1.5, ge=1.0, le=10.0)
+    model_queue_cloud_limit: int = Field(default=4, ge=1, le=128)
+    model_queue_local_limit: int = Field(default=1, ge=1, le=128)
+    model_queue_other_limit: int = Field(default=2, ge=1, le=128)
     priority_aging_cap: int = Field(default=20, ge=0, le=50)
     priority_aging_interval_seconds: float = Field(default=60.0, gt=0.0)
     priority_aging_step: int = Field(default=1, ge=0, le=50)
@@ -326,6 +338,10 @@ class Settings(BaseSettings):
             "queen_model": self.queen_model,
             "queen_synthesis_thinking": self.queen_synthesis_thinking,
             "single_task_fast_synthesis": self.single_task_fast_synthesis,
+            "fast_path_enabled": self.fast_path_enabled,
+            "adaptive_concurrency_enabled": self.adaptive_concurrency_enabled,
+            "allow_partial_results": self.allow_partial_results,
+            "task_timeout_seconds": self.task_timeout_seconds,
             "verifier_model": self.verifier_model,
             "cloud_worker_model": self.cloud_worker_model,
             "queen_provider": self.queen_provider,
@@ -346,6 +362,11 @@ class Settings(BaseSettings):
             "max_cloud_workers": self.max_cloud_workers,
             "max_tasks": self.max_tasks,
             "max_task_attempts": self.max_task_attempts,
+            "model_queue_limits": {
+                "cloud": self.model_queue_cloud_limit,
+                "local": self.model_queue_local_limit,
+                "other": self.model_queue_other_limit,
+            },
             "log_level": self.log_level,
             "enabled_plugins": list(self.enabled_plugins),
         }

@@ -294,6 +294,25 @@ def build_synthesis_prompt(
     return system, user
 
 
+def build_direct_answer_prompt(goal: Goal) -> tuple[str, str]:
+    """Return a compact prompt for the one-call simple-goal fast path."""
+    system = (
+        "你是 ANT NEST 的蚁后，负责直接回答简短、自包含的用户问题。\n"
+        "要求：\n"
+        "1. 直接给出准确、简洁、可交付的最终答案，不复述内部流程，不虚构实时信息、链接或资料。\n"
+        "2. 按需使用清晰的 Markdown；不要输出 JSON 包装、内部角色说明或工具调用。\n"
+        "3. 用户要求几句话时严格遵守数量；使用与用户相同的语言。\n"
+        "4. 只输出最终答案正文。"
+    )
+    user = (
+        f"目标标题：{goal.title}\n\n"
+        f"用户问题：\n{goal.prompt}\n\n"
+        f"用户约束：\n{_bullets(goal.constraints)}\n\n"
+        "请直接给出最终答案。"
+    )
+    return system, user
+
+
 __all__ = [
     "PLAN_EXAMPLE",
     "REVIEW_EXAMPLE",
@@ -303,6 +322,7 @@ __all__ = [
     "MAX_SYNTHESIS_PER_ARTIFACT_CHARS",
     "build_plan_prompt",
     "build_plan_repair_prompt",
+    "build_direct_answer_prompt",
     "build_review_prompt",
     "build_review_repair_prompt",
     "build_synthesis_prompt",

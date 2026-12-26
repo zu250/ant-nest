@@ -31,6 +31,7 @@ from ant_nest.providers.base import (
     LLMRequest,
     LLMResponse,
 )
+from ant_nest.providers.queues import ModelRequestGate
 from ant_nest.schemas import (
     LLMCallRecord,
     LLMCallStatus,
@@ -150,6 +151,7 @@ class LLMGateway:
         retry_policy: RetryPolicy | None = None,
         sleep: _Sleeper | None = None,
         random_fn: _RandomFn | None = None,
+        request_gate: ModelRequestGate | None = None,
     ) -> None:
         self._provider = provider
         self._llm_calls = llm_calls
@@ -157,6 +159,7 @@ class LLMGateway:
         self._retry_policy = retry_policy or RetryPolicy()
         self._sleep: _Sleeper = sleep or asyncio.sleep
         self._random_fn: _RandomFn = random_fn or random.random
+        self._request_gate = request_gate
 
     @classmethod
     def from_settings(
@@ -169,6 +172,7 @@ class LLMGateway:
         sleep: _Sleeper | None = None,
         random_fn: _RandomFn | None = None,
         jitter_ratio: float = 0.2,
+        request_gate: ModelRequestGate | None = None,
     ) -> "LLMGateway":
         policy = RetryPolicy(
             max_retries=settings.provider_max_retries,
@@ -183,11 +187,16 @@ class LLMGateway:
             retry_policy=policy,
             sleep=sleep,
             random_fn=random_fn,
+            request_gate=request_gate,
         )
 
     @property
     def provider_name(self) -> str:
         return self._provider.name
+
+    @property
+    def request_gate(self) -> ModelRequestGate | None:
+        return self._request_gate
 
     async def aclose(self) -> None:
         await self._provider.aclose()
@@ -199,72 +208,86 @@ class LLMGateway:
         max_attempts = self._retry_policy.max_retries + 1
         for attempt_index in range(max_attempts):
             ticket: ReservationTicket | None = None
-            if self._meter is not None:
-                ticket = await self._meter.reserve(
-                    context=context,
-                    request=request,
-                    provider=self._provider.name,
-                )
-
-            started_at = utc_now()
-            started_perf = time.perf_counter()
+            retry_delay: float | None = None
+            permit = (
+                self._request_gate.permit(provider=self._provider.name, model=request.model)
+                if self._request_gate is not None
+                else None
+            )
+            if permit is not None:
+                await permit.__aenter__()
             try:
-                response = await self._provider.complete(request)
-            except Exception as exc:
-                finished_at = _monotonic_finish(started_at)
-                duration_ms = _duration_ms(started_perf)
-                if ticket is not None:
-                    await ticket.release()
-                await self._write_record(
-                    self._failure_record(
+                if self._meter is not None:
+                    ticket = await self._meter.reserve(
                         context=context,
                         request=request,
-                        exc=exc,
+                        provider=self._provider.name,
+                    )
+
+                started_at = utc_now()
+                started_perf = time.perf_counter()
+                try:
+                    response = await self._provider.complete(request)
+                except Exception as exc:
+                    finished_at = _monotonic_finish(started_at)
+                    duration_ms = _duration_ms(started_perf)
+                    if ticket is not None:
+                        await ticket.release()
+                    await self._write_record(
+                        self._failure_record(
+                            context=context,
+                            request=request,
+                            exc=exc,
+                            started_at=started_at,
+                            finished_at=finished_at,
+                            duration_ms=duration_ms,
+                        )
+                    )
+                    if not self._can_retry(exc, attempt_index):
+                        raise
+                    retry_delay = self._retry_policy.delay_seconds(
+                        attempt_index,
+                        retry_after_seconds=(
+                            exc.retry_after_seconds
+                            if isinstance(exc, ProviderError)
+                            else None
+                        ),
+                        random_value=self._random_fn(),
+                    )
+                else:
+                    finished_at = _monotonic_finish(started_at)
+                    duration_ms = _duration_ms(started_perf)
+                    record = LLMCallRecord(
+                        goal_id=context.goal_id,
+                        task_id=context.task_id,
+                        run_id=context.run_id,
+                        purpose=context.purpose,
+                        status=LLMCallStatus.SUCCEEDED,
+                        provider=self._provider.name,
+                        model=response.model,
+                        usage=response.usage,
+                        raw_usage=response.raw_usage,
+                        request_id=response.request_id,
                         started_at=started_at,
                         finished_at=finished_at,
                         duration_ms=duration_ms,
                     )
-                )
-                if not self._can_retry(exc, attempt_index):
-                    raise
-                delay = self._retry_policy.delay_seconds(
-                    attempt_index,
-                    retry_after_seconds=(
-                        exc.retry_after_seconds
-                        if isinstance(exc, ProviderError)
-                        else None
-                    ),
-                    random_value=self._random_fn(),
-                )
-                if delay > 0:
-                    await self._sleep(delay)
-                continue
+                    if ticket is not None:
+                        record = await ticket.settle(record)
+                    await self._write_record(record)
+                    if ticket is not None:
+                        finalize = getattr(ticket, "finalize", None)
+                        if finalize is not None:
+                            await finalize(record)
+                    return response
+            finally:
+                if permit is not None:
+                    await permit.__aexit__(None, None, None)
 
-            finished_at = _monotonic_finish(started_at)
-            duration_ms = _duration_ms(started_perf)
-            record = LLMCallRecord(
-                goal_id=context.goal_id,
-                task_id=context.task_id,
-                run_id=context.run_id,
-                purpose=context.purpose,
-                status=LLMCallStatus.SUCCEEDED,
-                provider=self._provider.name,
-                model=response.model,
-                usage=response.usage,
-                raw_usage=response.raw_usage,
-                request_id=response.request_id,
-                started_at=started_at,
-                finished_at=finished_at,
-                duration_ms=duration_ms,
-            )
-            if ticket is not None:
-                record = await ticket.settle(record)
-            await self._write_record(record)
-            if ticket is not None:
-                finalize = getattr(ticket, "finalize", None)
-                if finalize is not None:
-                    await finalize(record)
-            return response
+            if retry_delay is not None:
+                if retry_delay > 0:
+                    await self._sleep(retry_delay)
+                continue
 
         raise AssertionError("unreachable: retry loop always returns or raises")
 

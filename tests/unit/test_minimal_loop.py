@@ -7,6 +7,7 @@ import asyncio
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -219,6 +220,7 @@ async def _make_engine(
     outcomes: Sequence[Any],
     *,
     reject_contents: set[str] | None = None,
+    resource_guard: Any = None,
     **settings_overrides: Any,
 ) -> tuple[Database, RecordingGateway, FakeQueen, NestEngine]:
     settings = _settings(tmp_path, **settings_overrides)
@@ -239,6 +241,7 @@ async def _make_engine(
         queen=queen,  # type: ignore[arg-type]
         worker_executor=WorkerExecutor(settings),
         router=router,  # type: ignore[arg-type]
+        resource_guard=resource_guard,
     )
     return db, gateway, queen, engine
 
@@ -573,6 +576,127 @@ async def test_worker_slot_is_released_while_validation_is_running(tmp_path: Pat
         await db.close()
 
 
+async def test_simple_goal_uses_direct_queen_fast_path(tmp_path: Path) -> None:
+    db, gateway, queen, engine = await _make_engine(tmp_path, _single_task_plan(), [])
+
+    async def answer_direct(goal: Goal) -> str:
+        return "太阳能清洁且可再生。"
+
+    queen.answer_direct = answer_direct  # type: ignore[attr-defined]
+    try:
+        result = await engine.run_goal(
+            GoalCreate(
+                prompt="用三句话说明太阳能的优势",
+                title="太阳能优势",
+                allow_cloud_workers=False,
+            )
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert result.task_count == 0
+        assert result.final_path is not None
+        assert result.final_path.read_text(encoding="utf-8") == "太阳能清洁且可再生。"
+        assert gateway.calls == []
+        assert queen.plan_calls == 0
+        assert queen.synthesize_calls == 0
+    finally:
+        await db.close()
+
+
+async def test_engine_uses_adaptive_capacity_for_local_dispatch(tmp_path: Path) -> None:
+    class _AlwaysAllowedGuard:
+        calls = 0
+
+        async def check(self, tier: Any) -> Any:
+            self.calls += 1
+            return SimpleNamespace(
+                allowed=True,
+                reason_code="ok",
+                reason="ok",
+                required_ram_mb=100.0,
+                required_vram_mb=100.0,
+                snapshot=SimpleNamespace(
+                    cpu_percent=5.0,
+                    available_ram_mb=4096.0,
+                    gpu_available=True,
+                    gpu_free_vram_mb=4096.0,
+                    gpu_utilization_percent=5.0,
+                ),
+            )
+
+    guard = _AlwaysAllowedGuard()
+    db, gateway, _, engine = await _make_engine(
+        tmp_path,
+        _single_task_plan(),
+        [_response(_worker_json("摘要", "成果"))],
+        resource_guard=guard,
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="单任务目标", title="单任务目标", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert guard.calls >= 1
+        assert len(gateway.calls) == 1
+    finally:
+        await db.close()
+
+
+async def test_worker_task_timeout_is_reported_and_limited(tmp_path: Path) -> None:
+    db, _, _, engine = await _make_engine(
+        tmp_path,
+        _single_task_plan(),
+        [],
+        task_timeout_seconds=0.01,
+        max_task_attempts=1,
+    )
+
+    async def slow_execute(**kwargs: Any) -> Any:
+        await asyncio.sleep(1)
+        raise AssertionError("timed-out worker should have been cancelled")
+
+    engine._worker_executor.execute = slow_execute  # type: ignore[method-assign]
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="单任务目标", title="单任务目标", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.FAILED
+        assert result.goal.error_code == "task_timeout"
+        task = (await TaskRepository(db).list_by_goal(result.goal.id))[0]
+        assert task.status is TaskStatus.FAILED and task.attempts == 1
+    finally:
+        await db.close()
+
+
+async def test_partial_results_can_complete_with_independent_task(tmp_path: Path) -> None:
+    db, _, _, engine = await _make_engine(
+        tmp_path,
+        _two_independent_plan(),
+        [
+            _response(_worker_json("A摘要", "BAD")),
+            _response(_worker_json("B摘要", "独立成果")),
+        ],
+        reject_contents={"BAD"},
+        allow_partial_results=True,
+        max_task_attempts=1,
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="两个并行任务", title="两个并行任务", allow_cloud_workers=False)
+        )
+
+        assert result.goal.status is GoalStatus.COMPLETED
+        tasks = await TaskRepository(db).list_by_goal(result.goal.id)
+        assert sorted(task.status.value for task in tasks) == ["completed", "failed"]
+        assert result.final_path is not None
+        final_text = result.final_path.read_text(encoding="utf-8")
+        assert "独立成果" in final_text and "部分交付" in final_text
+    finally:
+        await db.close()
+
+
 async def test_engine_retries_unparseable_worker_output(tmp_path: Path) -> None:
     db, gateway, queen, engine = await _make_engine(
         tmp_path,
@@ -764,6 +888,7 @@ def test_cli_run_end_to_end_with_mock_http(
                 "ANT_ALLOW_CLOUD_WORKERS=true",
                 "ANT_MAX_TASKS=4",
                 "ANT_SINGLE_TASK_FAST_SYNTHESIS=false",
+                "ANT_FAST_PATH_ENABLED=false",
             ]
         ),
         encoding="utf-8",

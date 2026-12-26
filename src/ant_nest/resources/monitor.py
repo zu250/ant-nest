@@ -29,6 +29,7 @@ class ResourceSnapshot(AntModel):
     gpu_index: int = Field(default=0, ge=0)
     gpu_available: bool = False
     gpu_name: str | None = Field(default=None, max_length=200)
+    gpu_utilization_percent: float | None = Field(default=None, ge=0.0, le=100.0)
     gpu_free_vram_mb: float | None = Field(default=None, ge=0.0)
     gpu_total_vram_mb: float | None = Field(default=None, ge=0.0)
     gpu_error: str | None = Field(default=None, max_length=300)
@@ -110,6 +111,7 @@ class ResourceMonitor:
         gpu_name: str | None = None
         free_vram_mb: float | None = None
         total_vram_mb: float | None = None
+        gpu_utilization_percent: float | None = None
         gpu_error: str | None = None
         nvml = self._get_nvml()
         if nvml is None:
@@ -135,6 +137,15 @@ class ResourceMonitor:
                 gpu_name = name[:200]
                 free_vram_mb = free
                 total_vram_mb = total
+                get_util = getattr(nvml, "nvmlDeviceGetUtilizationRates", None)
+                if callable(get_util):
+                    try:
+                        rates = get_util(handle)
+                        gpu_utilization_percent = min(
+                            100.0, max(0.0, float(rates.gpu))
+                        )
+                    except Exception:  # noqa: BLE001 - utilization is optional
+                        gpu_utilization_percent = None
             except Exception as exc:  # noqa: BLE001 - GPU is optional
                 gpu_error = f"{type(exc).__name__}: {exc}"[:300]
                 gpu_available = False
@@ -149,6 +160,7 @@ class ResourceMonitor:
             gpu_index=self._settings.gpu_index,
             gpu_available=gpu_available,
             gpu_name=gpu_name,
+            gpu_utilization_percent=gpu_utilization_percent,
             gpu_free_vram_mb=free_vram_mb,
             gpu_total_vram_mb=total_vram_mb,
             gpu_error=gpu_error,

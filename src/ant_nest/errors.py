@@ -116,6 +116,12 @@ class OutputParseError(AntNestError):
     code = "output_parse_error"
 
 
+class TaskTimeoutError(AntNestError):
+    """A worker attempt exceeded its configured task timeout."""
+
+    code = "task_timeout"
+
+
 class LeaseError(AntNestError):
     """Engine or run lease is missing, expired or owned by another instance."""
 

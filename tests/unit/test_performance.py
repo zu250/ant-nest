@@ -48,6 +48,7 @@ def test_performance_report_aggregates_ledger_and_cold_warm() -> None:
         ),
         LLMCallRecord(
             **common,
+            task_id="t_demo",
             purpose=LLMPurpose.WORKER_EXECUTE,
             provider="ollama",
             model="qwen2.5:3b",
@@ -61,6 +62,7 @@ def test_performance_report_aggregates_ledger_and_cold_warm() -> None:
         ),
         LLMCallRecord(
             **common,
+            task_id="t_demo",
             purpose=LLMPurpose.QUEEN_REVIEW,
             provider="deepseek",
             model="deepseek-flash",
@@ -96,6 +98,11 @@ def test_performance_report_aggregates_ledger_and_cold_warm() -> None:
     assert report["local_timing"]["load_ms"] == 6000
     assert report["local_timing"]["prompt_eval_ms"] == 1000
     assert report["local_timing"]["eval_ms"] == 500
+    assert report["tasks"]["t_demo"]["cloud_calls"] == 1
+    assert report["tasks"]["t_demo"]["local_calls"] == 1
+    assert report["tasks"]["t_demo"]["cloud_input_tokens"] == 30
+    assert report["tasks"]["t_demo"]["cloud_output_tokens"] == 5
+    assert report["tasks"]["t_demo"]["local_input_tokens"] == 50
     assert report["unavailable"] == [
         "first_response_ms",
         "worker_queue_ms",
@@ -106,3 +113,4 @@ def test_performance_report_aggregates_ledger_and_cold_warm() -> None:
     assert "总耗时：6.00s" in text
     assert "冷启动 1" in text
     assert "暂未持久化" in text
+    assert "任务级云端 Token" in text

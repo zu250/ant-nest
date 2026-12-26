@@ -30,6 +30,9 @@ def test_defaults_without_environment() -> None:
     assert settings.queen_synthesis_thinking is False
     assert settings.queen_synthesis_reasoning_effort == "none"
     assert settings.single_task_fast_synthesis is True
+    assert settings.fast_path_enabled is True
+    assert settings.fast_path_max_prompt_chars == 180
+    assert settings.fast_path_max_tokens == 2048
     assert settings.verifier_model == "deepseek-flash"
     assert settings.verifier_thinking is False
     assert settings.cloud_worker_model == "deepseek-flash"
@@ -46,6 +49,12 @@ def test_defaults_without_environment() -> None:
     assert settings.max_cloud_workers == 2
     assert settings.max_tasks == 24
     assert settings.max_task_attempts == 3
+    assert settings.task_timeout_seconds == 900.0
+    assert settings.allow_partial_results is False
+    assert settings.adaptive_concurrency_enabled is True
+    assert settings.model_queue_cloud_limit == 4
+    assert settings.model_queue_local_limit == 1
+    assert settings.model_queue_other_limit == 2
 
     assert settings.default_budget_usd == Decimal("2.00")
     assert settings.default_token_budget == 0

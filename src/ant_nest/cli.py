@@ -36,6 +36,7 @@ from ant_nest.logging_setup import setup_logging
 from ant_nest.performance import build_performance_report, format_performance_report
 from ant_nest.plugins import PluginManager
 from ant_nest.providers import DeepSeekProvider, LLMGateway, OllamaProvider
+from ant_nest.providers.queues import ModelRequestGate
 from ant_nest.providers.router import ModelRouter
 from ant_nest.queen import Queen
 from ant_nest.resources import ResourceGuard
@@ -256,8 +257,10 @@ async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
     llm_calls = LLMCallRepository(db)
     budget_manager = BudgetManager(settings, db)
     queen_provider = _build_provider(settings.queen_provider, settings, plugin_manager)
+    request_gate = ModelRequestGate.from_settings(settings)
     queen_gateway = LLMGateway.from_settings(
-        settings, queen_provider, llm_calls=llm_calls, meter=budget_manager
+        settings, queen_provider, llm_calls=llm_calls, meter=budget_manager,
+        request_gate=request_gate,
     )
     if settings.cloud_worker_provider == settings.queen_provider:
         cloud_gateway = queen_gateway
@@ -266,7 +269,8 @@ async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
             settings.cloud_worker_provider, settings, plugin_manager
         )
         cloud_gateway = LLMGateway.from_settings(
-            settings, cloud_provider, llm_calls=llm_calls, meter=budget_manager
+            settings, cloud_provider, llm_calls=llm_calls, meter=budget_manager,
+            request_gate=request_gate,
         )
     small_model: str | None = None
     strong_model: str | None = None
@@ -302,7 +306,8 @@ async def _open_runtime(settings: Settings, db: Database) -> _Runtime:
                 )
         if small_model or strong_model:
             local_gateway = LLMGateway.from_settings(
-                settings, ollama_provider, llm_calls=llm_calls, meter=budget_manager
+                settings, ollama_provider, llm_calls=llm_calls, meter=budget_manager,
+                request_gate=request_gate,
             )
         else:
             await ollama_provider.aclose()

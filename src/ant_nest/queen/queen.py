@@ -251,6 +251,41 @@ class Queen:
             )
         return content
 
+    async def answer_direct(self, goal: Goal) -> str:
+        """Answer a short, self-contained goal in a single Queen call.
+
+        This is the simple-goal fast path: it skips planning, workers, review
+        and synthesis. The engine only calls it after the conservative
+        ``should_use_direct_fast_path`` check succeeds.
+        """
+        system_text, user_text = prompts.build_direct_answer_prompt(goal)
+        request = self._build_request(
+            model=self._settings.queen_model,
+            messages=[
+                ChatMessage(role=MessageRole.SYSTEM, content=system_text),
+                ChatMessage(role=MessageRole.USER, content=user_text),
+            ],
+            max_tokens=self._settings.fast_path_max_tokens,
+            thinking=self._settings.queen_synthesis_thinking,
+            reasoning_effort=self._settings.queen_synthesis_reasoning_effort,
+            response_format=ResponseFormat.TEXT,
+        )
+        # Keep the existing ledger purpose contract; the fast path is a final
+        # answer without changing the database enum.
+        context = GatewayContext(goal_id=goal.id, purpose=LLMPurpose.QUEEN_SYNTHESIZE)
+        response = await self._gateway.complete(request, context=context)
+        if response.finish_reason is FinishReason.LENGTH:
+            raise OutputParseError(
+                "蚁后快速回答因达到长度上限被截断",
+                details={"goal_id": goal.id},
+            )
+        content = response.content.strip()
+        if not content:
+            raise OutputParseError(
+                "蚁后快速回答返回空内容", details={"goal_id": goal.id}
+            )
+        return content
+
     # ------------------------------------------------------------------ internals
     def _build_request(
         self,

@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,7 +25,9 @@ from typing import Any, AsyncIterator, Callable, Sequence
 from uuid import uuid4
 
 from ant_nest.config import Settings
+from ant_nest.core.adaptive import AdaptiveConcurrency
 from ant_nest.core.control import cancel_goal
+from ant_nest.core.fast_path import should_use_direct_fast_path
 from ant_nest.errors import (
     AuthenticationError,
     BudgetExceededError,
@@ -32,6 +35,7 @@ from ant_nest.errors import (
     LeaseError,
     NotFoundError,
     OutputParseError,
+    TaskTimeoutError,
 )
 from ant_nest.logging_setup import get_logger
 from ant_nest.plugins import PluginManager
@@ -85,6 +89,11 @@ class NestEngine:
         self._worker_executor = worker_executor
         self._router = router
         self._resource_guard = resource_guard
+        self._adaptive = (
+            AdaptiveConcurrency(settings, resource_guard)
+            if resource_guard is not None
+            else None
+        )
         self._plugin_manager = plugin_manager
         self._goals = GoalRepository(db)
         self._plans = PlanRepository(db)
@@ -256,6 +265,8 @@ class NestEngine:
 
         tasks = await self._tasks.list_by_goal(latest.id)
         if not tasks:
+            if self._can_use_direct_fast_path(latest):
+                return await self._run_direct_fast_path(latest)
             if latest.status is not GoalStatus.PLANNING or latest.pause_reason or latest.error_code:
                 latest = latest.model_copy(update={
                     "status": GoalStatus.PLANNING, "pause_reason": None, "error_code": None,
@@ -325,24 +336,70 @@ class NestEngine:
         except Exception as exc:  # noqa: BLE001
             return await self._fail(latest, self._code(exc), f"最终综合失败：{self._message(exc)}")
 
+        incomplete = [
+            task for task in tasks
+            if task.status in {TaskStatus.FAILED, TaskStatus.CANCELLED}
+        ]
+        if settings.allow_partial_results and incomplete and content:
+            labels = "、".join(f"「{self._label(task)}」" for task in incomplete[:10])
+            content += (
+                "\n\n---\n\n> 部分交付：以下任务未完成，以上仅包含已通过验收的成果："
+                f"{labels}{' 等' if len(incomplete) > 10 else ''}。"
+            )
+            self._log(
+                "partial_results.delivered", goal=latest,
+                extra={"incomplete_tasks": len(incomplete)},
+            )
+
         check = await self._goals.get(latest.id) or latest
         if check.cancel_requested or check.status is GoalStatus.CANCELLED:
             return await self._result(await self._finalize_cancel(check))
 
+        return await self._complete_with_final(latest, content)
+
+    def _can_use_direct_fast_path(self, goal: Goal) -> bool:
+        return callable(getattr(self._queen, "answer_direct", None)) and should_use_direct_fast_path(
+            goal, settings=self._settings, available_tools=self._available_tool_names()
+        )
+
+    async def _run_direct_fast_path(self, goal: Goal) -> RunResult:
+        now = utc_now()
+        latest = goal.model_copy(update={
+            "status": GoalStatus.FINALIZING, "pause_reason": None, "error_code": None,
+            "error_message": None, "updated_at": now,
+        })
+        await self._goals.save(latest)
+        self._log("fast_path.started", goal=latest)
+        try:
+            content = await self._queen.answer_direct(latest)
+        except BudgetExceededError as exc:
+            return await self._result(
+                await self._pause_goal(latest, self._message(exc), stage="快速回答")
+            )
+        except Exception as exc:  # noqa: BLE001
+            return await self._fail(latest, self._code(exc), f"快速回答失败：{self._message(exc)}")
+        check = await self._goals.get(latest.id) or latest
+        if check.cancel_requested or check.status is GoalStatus.CANCELLED:
+            return await self._result(await self._finalize_cancel(check))
+        self._log("fast_path.completed", goal=latest)
+        return await self._complete_with_final(latest, content)
+
+    async def _complete_with_final(self, goal: Goal, content: str) -> RunResult:
+        settings = self._settings
         now = utc_now()
         final = Artifact(
-            goal_id=latest.id, kind=ArtifactKind.FINAL, title=f"{latest.title[:280]} - 最终交付物",
+            goal_id=goal.id, kind=ArtifactKind.FINAL, title=f"{goal.title[:280]} - 最终交付物",
             status=ArtifactStatus.FINAL, content=content, created_at=now,
         )
-        final_path = settings.outputs_dir / latest.id / "final.md"
+        final_path = settings.outputs_dir / goal.id / "final.md"
         try:
             await self._artifacts.create(final)
             final_path.parent.mkdir(parents=True, exist_ok=True)
             final_path.write_text(content, encoding="utf-8")
         except Exception as exc:  # noqa: BLE001
-            return await self._fail(latest, "export_failed", f"最终交付物写入失败：{exc}")
+            return await self._fail(goal, "export_failed", f"最终交付物写入失败：{exc}")
 
-        latest = latest.model_copy(update={
+        latest = goal.model_copy(update={
             "status": GoalStatus.COMPLETED, "final_artifact_id": final.id, "error_code": None,
             "error_message": None, "pause_reason": None, "updated_at": now, "finished_at": now,
         })
@@ -463,12 +520,30 @@ class NestEngine:
                 tasks = await self._tasks.list_by_goal(goal.id)
                 if not tasks:
                     return await self._mark_failed(goal, "empty_plan", "计划中没有任何任务。")
-                failed = next((t for t in tasks if t.status is TaskStatus.FAILED), None)
-                if failed is not None:
+                failed_tasks = [t for t in tasks if t.status is TaskStatus.FAILED]
+                if failed_tasks and not settings.allow_partial_results:
+                    failed = failed_tasks[0]
                     await self._cancel_active(active, routes)
                     await self._cancel_unfinished(goal.id, exclude=failed.id)
                     msg = f"任务「{self._label(failed)}」失败：{failed.error_message or failed.error_code or '未知错误'}"
                     return await self._mark_failed(goal, failed.error_code or "task_failed", msg)
+                if failed_tasks and settings.allow_partial_results:
+                    if await self._cancel_blocked_descendants(goal, tasks):
+                        tasks = await self._tasks.list_by_goal(goal.id)
+                    terminal_statuses = {
+                        TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED,
+                    }
+                    if all(t.status in terminal_statuses for t in tasks):
+                        if any(t.status is TaskStatus.COMPLETED for t in tasks):
+                            return (await self._goals.get(goal.id)) or goal
+                        failed = failed_tasks[0]
+                        msg = (
+                            f"任务「{self._label(failed)}」失败："
+                            f"{failed.error_message or failed.error_code or '未知错误'}"
+                        )
+                        return await self._mark_failed(
+                            goal, failed.error_code or "task_failed", msg
+                        )
                 if all(t.status is TaskStatus.COMPLETED for t in tasks):
                     return (await self._goals.get(goal.id)) or goal
 
@@ -499,7 +574,7 @@ class NestEngine:
                 retry_loop = False
                 resource_blocked = False
                 logged_denials: set[str] = set()
-                for task in ready:
+                for ready_index, task in enumerate(ready):
                     if len(worker_busy) >= settings.max_workers:
                         break
                     route = self._router.select(
@@ -508,20 +583,36 @@ class NestEngine:
                     )
                     if route is None:
                         continue
-                    if route.is_local and self._resource_guard is not None:
-                        decision = await self._resource_guard.check(route.tier)
-                        if not decision.allowed:
-                            if decision.reason_code not in logged_denials:
-                                logged_denials.add(decision.reason_code)
+                    if route.is_local and self._adaptive is not None:
+                        capacity = await self._adaptive.local_capacity(
+                            tier=route.tier,
+                            model=route.model,
+                            local_busy=local_busy,
+                            waiting_tasks=len(ready) - ready_index,
+                        )
+                        if not capacity.allowed or local_busy >= capacity.limit:
+                            reason_code = (
+                                capacity.reason_code
+                                if not capacity.allowed
+                                else "adaptive_limit"
+                            )
+                            if reason_code not in logged_denials:
+                                logged_denials.add(reason_code)
                                 extra: dict[str, Any] = {
                                     "tier": route.tier.value,
-                                    "reason_code": decision.reason_code,
-                                    "reason": decision.reason,
+                                    "reason_code": reason_code,
+                                    "reason": capacity.reason,
                                 }
-                                if decision.snapshot is not None:
-                                    extra["cpu_percent"] = decision.snapshot.cpu_percent
-                                    extra["available_ram_mb"] = round(decision.snapshot.available_ram_mb, 1)
-                                    extra["gpu_free_vram_mb"] = decision.snapshot.gpu_free_vram_mb
+                                if capacity.snapshot is not None:
+                                    extra["cpu_percent"] = capacity.snapshot.cpu_percent
+                                    extra["available_ram_mb"] = round(
+                                        capacity.snapshot.available_ram_mb, 1
+                                    )
+                                    extra["gpu_free_vram_mb"] = capacity.snapshot.gpu_free_vram_mb
+                                    extra["gpu_utilization_percent"] = (
+                                        capacity.snapshot.gpu_utilization_percent
+                                    )
+                                    extra["effective_local_limit"] = capacity.limit
                                 self._log("resource.denied", goal=goal, task=task, extra=extra)
                             fallback = self._router.select(
                                 complexity=task.complexity, allow_cloud=goal.allow_cloud_workers,
@@ -630,6 +721,46 @@ class NestEngine:
                 "error_code": "goal_aborted", "error_message": "目标已中止，运行被取消。",
             }))
 
+    async def _cancel_blocked_descendants(
+        self, goal: Goal, tasks: Sequence[Task]
+    ) -> bool:
+        """Cancel unstarted descendants of failed/cancelled tasks (partial mode)."""
+        blocked = {
+            task.id for task in tasks
+            if task.status in {TaskStatus.FAILED, TaskStatus.CANCELLED}
+        }
+        if not blocked:
+            return False
+        now = utc_now()
+        changed = False
+        while True:
+            grew = False
+            for task in tasks:
+                if task.id in blocked:
+                    continue
+                if task.status in {
+                    TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED,
+                }:
+                    continue
+                if not any(dep in blocked for dep in task.depends_on):
+                    continue
+                if task.status in {
+                    TaskStatus.PENDING, TaskStatus.READY, TaskStatus.RETRY_WAIT,
+                }:
+                    await self._tasks.save(task.model_copy(update={
+                        "status": TaskStatus.CANCELLED,
+                        "updated_at": now,
+                        "completed_at": now,
+                        "next_run_at": None,
+                        "error_code": "dependency_failed",
+                        "error_message": "上游任务未完成，任务已取消。",
+                    }))
+                    changed = True
+                    grew = True
+                blocked.add(task.id)
+            if not grew:
+                return changed
+
     # ------------------------------------------------------------------ recovery
     async def _recover_running_tasks(self, goal_id: str) -> None:
         """Make interrupted RUNNING tasks resumable and remove their stale runs."""
@@ -671,6 +802,7 @@ class NestEngine:
         release_worker_slot: Callable[[], None] | None = None,
         validation_slots: asyncio.Semaphore | None = None,
     ) -> None:
+        worker_started = time.perf_counter()
         try:
             accepted = await self._artifacts.list_by_goal(
                 goal.id, kind=ArtifactKind.TASK_OUTPUT, statuses=[ArtifactStatus.ACCEPTED]
@@ -678,10 +810,25 @@ class NestEngine:
             by_task = {a.task_id: a for a in accepted if a.task_id}
             upstream = [by_task[d] for d in task.depends_on if d in by_task]
             memories = await self._memory.list_by_goal(goal.id, statuses=[MemoryStatus.VERIFIED])
-            output = await self._worker_executor.execute(
+            worker_call = self._worker_executor.execute(
                 goal=goal, task=task, run=run, route=route,
                 upstream_artifacts=upstream, memory_notes=[m.content for m in memories],
             )
+            task_timeout = self._settings.task_timeout_seconds
+            if task_timeout > 0:
+                try:
+                    output = await asyncio.wait_for(worker_call, timeout=task_timeout)
+                except TimeoutError as exc:
+                    raise TaskTimeoutError(
+                        f"工蚁任务在 {task_timeout:g} 秒内未完成",
+                        details={
+                            "task_id": task.id,
+                            "run_id": run.id,
+                            "timeout_seconds": task_timeout,
+                        },
+                    ) from exc
+            else:
+                output = await worker_call
         except BudgetExceededError as exc:
             self._pause_requests[goal.id] = self._message(exc)
             await self._rollback_worker_attempt(task=task, run=run)
@@ -694,6 +841,11 @@ class NestEngine:
             # response is back. Validation below must not idle the next worker.
             if release_worker_slot is not None:
                 release_worker_slot()
+
+        if route.is_local and self._adaptive is not None:
+            self._adaptive.record_local_completion(
+                route.model, (time.perf_counter() - worker_started) * 1000
+            )
 
         if validation_slots is not None:
             await validation_slots.acquire()

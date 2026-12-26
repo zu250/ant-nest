@@ -98,6 +98,28 @@ def build_performance_report(
 
     deepseek = [record for record in records if record.provider == _DEEPSEEK_PROVIDER]
     deepseek_summary = _summary(deepseek)
+    tasks: dict[str, dict[str, Any]] = {}
+    for task_id in sorted({record.task_id for record in records if record.task_id}):
+        task_records = [record for record in records if record.task_id == task_id]
+        task_cloud = [
+            record for record in task_records if record.provider == _DEEPSEEK_PROVIDER
+        ]
+        task_local = [
+            record for record in task_records if record.provider == _LOCAL_PROVIDER
+        ]
+        cloud_summary = _summary(task_cloud)
+        tasks[task_id] = {
+            "calls": len(task_records),
+            "cloud_calls": len(task_cloud),
+            "local_calls": len(task_local),
+            "cloud_input_tokens": cloud_summary["input_tokens"],
+            "cloud_output_tokens": cloud_summary["output_tokens"],
+            "cloud_cached_input_tokens": cloud_summary["cached_input_tokens"],
+            "cloud_reasoning_tokens": cloud_summary["reasoning_tokens"],
+            "local_input_tokens": sum(r.usage.input_tokens for r in task_local),
+            "local_output_tokens": sum(r.usage.output_tokens for r in task_local),
+            "duration_ms": sum(int(record.duration_ms or 0) for record in task_records),
+        }
     return {
         "goal_id": goal.id,
         "status": goal.status.value,
@@ -113,6 +135,7 @@ def build_performance_report(
         "cloud_reasoning_tokens": deepseek_summary["reasoning_tokens"],
         "local_calls": len(local),
         "local_timing": local_timing,
+        "tasks": tasks,
         "unavailable": [
             "first_response_ms",
             "worker_queue_ms",
@@ -143,6 +166,7 @@ def format_performance_report(report: dict[str, Any]) -> str:
             f"推理 {item['reasoning_tokens']}，${item['cost_usd']}"
         )
     local = report["local_timing"]
+    tasks = report.get("tasks") or {}
     lines += [
         "",
         f"DeepSeek 调用：{report['deepseek_calls']} 次（失败 {report['deepseek_failed_calls']}）；"
@@ -154,6 +178,14 @@ def format_performance_report(report: dict[str, Any]) -> str:
         "",
         "暂未持久化：" + "、".join(report["unavailable"]),
     ]
+    if tasks:
+        lines += ["", "任务级云端 Token（输入/输出）："]
+        for task_id, item in tasks.items():
+            lines.append(
+                f"- {task_id}：输入 {item['cloud_input_tokens']} / 输出 "
+                f"{item['cloud_output_tokens']}；云端调用 {item['cloud_calls']}，"
+                f"本地调用 {item['local_calls']}"
+            )
     return "\n".join(lines)
 
 

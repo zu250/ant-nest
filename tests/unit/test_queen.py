@@ -553,3 +553,28 @@ async def test_synthesis_validation_and_truncated_output(
     empty_queen, _, _ = _make_queen(monkeypatch, [_response("   ")])
     with pytest.raises(OutputParseError, match="空内容"):
         await empty_queen.synthesize(goal, [task], [accepted])
+
+
+async def test_direct_answer_uses_one_minimal_text_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queen, provider, ledger = _make_queen(
+        monkeypatch,
+        [_response("太阳能清洁且可再生。", model="deepseek-v4-pro")],
+    )
+    goal = _goal()
+
+    content = await queen.answer_direct(goal)
+
+    assert content == "太阳能清洁且可再生。"
+    assert len(provider.requests) == 1
+    request = provider.requests[0]
+    assert request.model == "deepseek-v4-pro"
+    assert request.response_format is ResponseFormat.TEXT
+    assert request.thinking is False
+    assert request.reasoning_effort is None
+    assert request.max_tokens == 2048
+    assert _roles(request) == [MessageRole.SYSTEM, MessageRole.USER]
+    assert "直接" in (request.messages[0].content or "")
+    assert goal.prompt in (request.messages[1].content or "")
+    assert ledger.records[0].purpose is LLMPurpose.QUEEN_SYNTHESIZE
