@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "simple_solar",
+      "category": "simple",
+      "prompt": "用三句话说明太阳能的三个优势。",
+      "quality_rubric": ["恰好三句话", "三个不同优势", "事实准确"]
+    },
+    {
+      "id": "medium_code",
+      "category": "medium",
+      "prompt": "请写一个 Python 函数 normalize_title(text)：英文标题转小写，把连续空白替换成单个短横线，并去掉首尾短横线；请给出一个示例和至少三个断言测试。",
+      "quality_rubric": ["函数可运行", "边界条件正确处理", "至少三个有效断言测试", "说明清晰"]
+    },
+    {
+      "id": "complex_energy",
+      "category": "complex",
+      "prompt": "请分别调研太阳能、风能、水能，比较它们的优缺点、成本影响因素和适用场景，并用表格总结、给出选择建议；报告需分节、结论明确并说明假设条件。",
+      "quality_rubric": ["覆盖三种能源", "覆盖优缺点/成本/适用场景", "有表格与建议", "无关键遗漏"]
+    }
+  ]
+}

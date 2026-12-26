@@ -1,0 +1,641 @@
+{
+  "label": "baseline-v0.1.0",
+  "code_root": "E:\\1\\ant-nest\\.tmp\\benchmark-v0.1.0",
+  "env_file": "E:\\1\\ant-nest\\.env",
+  "started_at": "2026-12-26T17:43:38.263002+08:00",
+  "tasks": [
+    {
+      "id": "simple_solar",
+      "category": "simple",
+      "prompt": "用三句话说明太阳能的三个优势。",
+      "quality_rubric": [
+        "恰好三句话",
+        "三个不同优势",
+        "事实准确"
+      ]
+    },
+    {
+      "id": "medium_code",
+      "category": "medium",
+      "prompt": "请写一个 Python 函数 normalize_title(text)：英文标题转小写，把连续空白替换成单个短横线，并去掉首尾短横线；请给出一个示例和至少三个断言测试。",
+      "quality_rubric": [
+        "函数可运行",
+        "边界条件正确处理",
+        "至少三个有效断言测试",
+        "说明清晰"
+      ]
+    },
+    {
+      "id": "complex_energy",
+      "category": "complex",
+      "prompt": "请分别调研太阳能、风能、水能，比较它们的优缺点、成本影响因素和适用场景，并用表格总结、给出选择建议；报告需分节、结论明确并说明假设条件。",
+      "quality_rubric": [
+        "覆盖三种能源",
+        "覆盖优缺点/成本/适用场景",
+        "有表格与建议",
+        "无关键遗漏"
+      ]
+    }
+  ],
+  "repeats": 3,
+  "preload_s": 0.017,
+  "runs": [
+    {
+      "task_id": "simple_solar",
+      "category": "simple",
+      "repeat": 1,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 29605.0,
+      "ttft_ms": 29311.4,
+      "goal_id": "g_42bac8ae8769464ab4a8ddd5e83a83b9",
+      "status": "completed",
+      "goal_ms": 25717.9,
+      "cloud_calls": 4,
+      "cloud_input_tokens": 3708,
+      "cloud_output_tokens": 1631,
+      "cloud_cached_input_tokens": 2560,
+      "cloud_reasoning_tokens": 1155,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "太阳能是一种取之不尽、可再生的能源，能够持续稳定地满足人类长期的用电需求。太阳能在发电过程中不排放温室气体和污染物，是一种清洁环保的能源。使用太阳能可以显著降低家庭和企业的电费支出，长期来看具有良好的经济效益。",
+      "resources": {
+        "samples": 117,
+        "cpu_percent_mean": 19.2,
+        "cpu_percent_max": 50.0,
+        "ram_available_min_mb": 313.8,
+        "ram_available_mean_mb": 498.6,
+        "gpu_util_mean": 65.8,
+        "gpu_util_max": 74.0,
+        "vram_used_max_mb": 4064.3,
+        "vram_free_min_mb": 31.7
+      }
+    },
+    {
+      "task_id": "simple_solar",
+      "category": "simple",
+      "repeat": 2,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 19697.5,
+      "ttft_ms": 19585.9,
+      "goal_id": "g_053b6deac04e41c0846e1e60986d159f",
+      "status": "completed",
+      "goal_ms": 16161.9,
+      "cloud_calls": 4,
+      "cloud_input_tokens": 3740,
+      "cloud_output_tokens": 1012,
+      "cloud_cached_input_tokens": 2560,
+      "cloud_reasoning_tokens": 541,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "太阳能取之不尽、用之不竭，属于清洁可再生的能源。使用太阳能发电可以减少电费支出，长期来看更具经济性。太阳能发电过程中几乎不排放温室气体，有助于减缓气候变化。",
+      "resources": {
+        "samples": 78,
+        "cpu_percent_mean": 15.4,
+        "cpu_percent_max": 27.5,
+        "ram_available_min_mb": 321.6,
+        "ram_available_mean_mb": 387.2,
+        "gpu_util_mean": 67.4,
+        "gpu_util_max": 79.0,
+        "vram_used_max_mb": 4058.2,
+        "vram_free_min_mb": 37.8
+      }
+    },
+    {
+      "task_id": "simple_solar",
+      "category": "simple",
+      "repeat": 3,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 29066.4,
+      "ttft_ms": 28963.2,
+      "goal_id": "g_7cd3be4cbe9c4d86949f651080e744b8",
+      "status": "completed",
+      "goal_ms": 25457.3,
+      "cloud_calls": 4,
+      "cloud_input_tokens": 3656,
+      "cloud_output_tokens": 1562,
+      "cloud_cached_input_tokens": 2560,
+      "cloud_reasoning_tokens": 1167,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "太阳能是一种取之不尽、用之不竭的可再生能源。太阳能发电过程不燃烧化石燃料，不排放污染物和温室气体，因此清洁环保。安装太阳能设备后可以在长期使用中减少电费支出，从而降低用电成本。",
+      "resources": {
+        "samples": 115,
+        "cpu_percent_mean": 20.3,
+        "cpu_percent_max": 61.1,
+        "ram_available_min_mb": 359.7,
+        "ram_available_mean_mb": 490.3,
+        "gpu_util_mean": 68.7,
+        "gpu_util_max": 86.0,
+        "vram_used_max_mb": 4062.2,
+        "vram_free_min_mb": 33.8
+      }
+    },
+    {
+      "task_id": "medium_code",
+      "category": "medium",
+      "repeat": 1,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 64126.6,
+      "ttft_ms": 64028.1,
+      "goal_id": "g_f7237d709368427db68d6c7b987a1e0c",
+      "status": "completed",
+      "goal_ms": 60572.5,
+      "cloud_calls": 6,
+      "cloud_input_tokens": 8081,
+      "cloud_output_tokens": 5132,
+      "cloud_cached_input_tokens": 3712,
+      "cloud_reasoning_tokens": 2481,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 2,
+      "completed_tasks": 2,
+      "failed_tasks": 0,
+      "worker_attempts": 2,
+      "max_concurrency": 1,
+      "final_answer": "# normalize_title 函数实现与测试\n\n## 功能说明\n\n`normalize_title(text)` 接收一个字符串参数，执行以下转换：\n\n1. 将英文字母转为小写；\n2. 将任意连续空白字符（包括空格、制表符、换行符等）替换为单个短横线；\n3. 移除结果字符串首尾的短横线。\n\n## 函数实现\n\n```python\ndef normalize_title(text):\n    \"\"\"将英文标题规范化为 URL 友好的短横线形式。\n\n    规则：\n    1. 转为小写；\n    2. 将任意连续空白字符（空格、制表符、换行符等）替换为单个短横线；\n    3. 去掉结果首尾的短横线。\n\n    示例：\n        >>> normalize_title(\"  Hello\\tWorld\\nAgain  \")\n        'hello-world-again'\n    \"\"\"\n    # 调用示例：\n    #   normalize_title(\"  The Quick  Brown Fox \")  ->  'the-quick-brown-fox'\n    return '-'.join(text.lower().split())\n```\n\n### 实现说明\n\n- `text.lower()` 完成小写转换。\n- `str.split()` 在无参数时按任意连续空白分割，并自动忽略首尾空白；再用 `'-'.join(...)` 以单个短横线连接，等价于“连续空白替换为单个短横线并去掉首尾短横线”。\n- 对于仅含空白或空字符串的输入，函数返回空字符串 `\"\"`。\n\n## 调用示例\n\n```python\nprint(normalize_title(\"  The Quick  Brown Fox \"))\n# 预期输出：\n# the-quick-brown-fox\n```\n\n## 断言测试\n\n以下测试引用上面定义的 `normalize_title` 函数：\n\n```python\n# 测试 1：大写字母转为小写\nassert normalize_title(\"HELLO WORLD\") == \"hello-world\"\n\n# 测试 2：连续空白（含空格、制表符、换行）折叠为单个短横线\nassert normalize_title(\"Hello   World\") == \"hello-world\"\nassert normalize_title(\"Hello\\t\\tWorld\\nAgain\") == \"hello-world-again\"\n\n# 测试 3：结果首尾没有短横线（输入首尾含空白或短横线）\nassert normalize_title(\"  Leading and Trailing  \") == \"leading-and-trailing\"\nassert normalize_title(\"---Leading and Trailing---\") == \"leading-and-trailing\"\n\nprint(\"All tests passed.\")\n```\n\n## 覆盖说明\n\n| 目标要求 | 对应断言/示例 |\n| --- | --- |\n| 英文标题转小写 | `normalize_title(\"HELLO WORLD\") == \"hello-world\"` |\n| 连续空白替换为单个短横线 | `normalize_title(\"Hello   World\") == \"hello-world\"`、`normalize_title(\"Hello\\t\\tWorld\\nAgain\") == \"hello-world-again\"` |\n| 去掉首尾短横线 | `normalize_title(\"  Leading and Trailing  \") == \"leading-and-trailing\"`、`normalize_title(\"---Leading and Trailing---\") == \"leading-and-trailing\"` |\n| 至少一个示例 | `normalize_title(\"  The Quick  Brown Fox \")` 预期输出 `the-quick-brown-fox` |",
+      "resources": {
+        "samples": 254,
+        "cpu_percent_mean": 18.4,
+        "cpu_percent_max": 47.8,
+        "ram_available_min_mb": 413.9,
+        "ram_available_mean_mb": 1315.1,
+        "gpu_util_mean": 71.8,
+        "gpu_util_max": 86.0,
+        "vram_used_max_mb": 4064.3,
+        "vram_free_min_mb": 31.7
+      }
+    },
+    {
+      "task_id": "medium_code",
+      "category": "medium",
+      "repeat": 2,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 79485.1,
+      "ttft_ms": 79142.6,
+      "goal_id": "g_8399d4e03c444d9bbca50079f511eb2b",
+      "status": "completed",
+      "goal_ms": 75759.4,
+      "cloud_calls": 8,
+      "cloud_input_tokens": 11476,
+      "cloud_output_tokens": 7146,
+      "cloud_cached_input_tokens": 5120,
+      "cloud_reasoning_tokens": 3961,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 3,
+      "completed_tasks": 3,
+      "failed_tasks": 0,
+      "worker_attempts": 3,
+      "max_concurrency": 2,
+      "final_answer": "# normalize_title 函数实现与测试\n\n## 函数实现\n\n```python\nimport re\n\n\ndef normalize_title(text):\n    \"\"\"将英文标题规范化为 URL 友好的短横线形式。\n\n    规则：\n    1. 英文字母转为小写；\n    2. 任意连续空白字符（空格、制表符、换行等）替换为单个 '-'；\n    3. 去除结果首尾的 '-'；\n    4. 空字符串或仅空白输入返回空字符串。\n    \"\"\"\n    normalized = re.sub(r\"\\s+\", \"-\", text.strip().lower())\n    return normalized.strip(\"-\")\n```\n\n## 示例\n\n```python\ntitle = \"  Hello   World\\n\\tPython  \"\nresult = normalize_title(title)\n\nprint(repr(title))\nprint(repr(result))\n```\n\n输出：\n\n```text\n'  Hello   World\\n\\tPython  '\n'hello-world-python'\n```\n\n说明：输入标题两端带空格，中间包含多个空格、换行和制表符；函数将其转为小写，并把所有连续空白压缩为单个 `-`，最后去除首尾短横线，得到 `hello-world-python`。\n\n## 断言测试\n\n以下 `assert` 语句可独立运行，应全部通过：\n\n```python\n# 1. 小写转换\nassert normalize_title(\"Hello World\") == \"hello-world\"\n\n# 2. 连续空白替换\nassert normalize_title(\"Hello   World\") == \"hello-world\"\n\n# 3. 首尾短横线去除\nassert normalize_title(\"  Hello World  \") == \"hello-world\"\n\n# 4. 混合空白字符（制表符、换行）同样替换为单个短横线\nassert normalize_title(\"Data\\tScience  AND\\nMachine Learning\") == \"data-science-and-machine-learning\"\n\n# 5. 空字符串返回空字符串\nassert normalize_title(\"\") == \"\"\n\n# 6. 仅空白输入返回空字符串，不产生孤立短横线\nassert normalize_title(\"   \\t\\n  \") == \"\"\n\nprint(\"所有断言测试通过\")\n```\n\n## 运行方式\n\n```bash\npython test_normalize_title.py\n```\n\n预期输出：`所有断言测试通过`。",
+      "resources": {
+        "samples": 315,
+        "cpu_percent_mean": 16.6,
+        "cpu_percent_max": 42.0,
+        "ram_available_min_mb": 935.9,
+        "ram_available_mean_mb": 1207.9,
+        "gpu_util_mean": 77.7,
+        "gpu_util_max": 90.0,
+        "vram_used_max_mb": 4067.9,
+        "vram_free_min_mb": 28.1
+      }
+    },
+    {
+      "task_id": "medium_code",
+      "category": "medium",
+      "repeat": 3,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 62094.8,
+      "ttft_ms": 61978.5,
+      "goal_id": "g_977a157fb83240a1aa2e2bd6ffe19c55",
+      "status": "completed",
+      "goal_ms": 58555.9,
+      "cloud_calls": 6,
+      "cloud_input_tokens": 7893,
+      "cloud_output_tokens": 5286,
+      "cloud_cached_input_tokens": 4096,
+      "cloud_reasoning_tokens": 2942,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 2,
+      "completed_tasks": 2,
+      "failed_tasks": 0,
+      "worker_attempts": 2,
+      "max_concurrency": 1,
+      "final_answer": "# normalize_title 函数\n\n## 实现代码\n\n```python\nimport re\n\n\ndef normalize_title(text):\n    \"\"\"把英文标题规范化：转小写、连续空白转短横线、去掉首尾短横线。\"\"\"\n    result = text.lower()\n    result = re.sub(r\"\\s+\", \"-\", result)\n    result = result.strip(\"-\")\n    return result\n```\n\n## 示例调用\n\n```python\ninput_title = \"  Hello   World\\t\\nAgain  \"\noutput_title = normalize_title(input_title)\n\nprint(\"输入:\", repr(input_title))\nprint(\"输出:\", repr(output_title))\n```\n\n输出结果：\n\n```text\n输入: '  Hello   World\\t\\nAgain  '\n输出: 'hello-world-again'\n```\n\n## 断言测试\n\n```python\n# 1. 常规英文标题：转小写 + 空白转短横线\nassert normalize_title(\"Hello World\") == \"hello-world\"\n\n# 2. 连续多个空白（空格、制表符、换行）合并为单个短横线\nassert normalize_title(\"Hello \\t\\n World\") == \"hello-world\"\n\n# 3. 首尾存在空白：去除首尾短横线\nassert normalize_title(\"  Hello World  \") == \"hello-world\"\n\n# 4. 首尾存在短横线：去除首尾短横线\nassert normalize_title(\"-Hello-World-\") == \"hello-world\"\n\n# 5. 组合场景：小写化、连续空白折叠与首尾短横线去除同时生效\nassert normalize_title(\"  Hello   World\\t\\nAgain  \") == \"hello-world-again\"\n\n# 6. 全大写标题转小写\nassert normalize_title(\"PYTHON   UNIT   TESTS\") == \"python-unit-tests\"\n\nprint(\"全部断言测试通过\")\n```\n\n## 覆盖情况说明\n\n| 验收要求 | 对应断言 |\n| --- | --- |\n| 至少三个 assert 语句 | 共 6 条 assert |\n| 英文标题转小写 | `\"Hello World\"`、`\"PYTHON   UNIT   TESTS\"` |\n| 连续空白替换为单个短横线 | `\"Hello \\t\\n World\"`、`\"PYTHON   UNIT   TESTS\"` |\n| 首尾短横线被去除 | `\"  Hello World  \"`、`\"-Hello-World-\"` |\n| 引用 normalize_title | 所有断言均调用 `normalize_title(...)` |\n\n## 运行方式\n\n将上述函数定义与断言放入同一 Python 文件，执行后若全部通过会打印 `全部断言测试通过`，任何一条不满足会抛出 `AssertionError`。",
+      "resources": {
+        "samples": 246,
+        "cpu_percent_mean": 17.2,
+        "cpu_percent_max": 70.2,
+        "ram_available_min_mb": 772.3,
+        "ram_available_mean_mb": 939.3,
+        "gpu_util_mean": 77.4,
+        "gpu_util_max": 97.0,
+        "vram_used_max_mb": 4067.1,
+        "vram_free_min_mb": 28.9
+      }
+    },
+    {
+      "task_id": "complex_energy",
+      "category": "complex",
+      "repeat": 1,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 259693.5,
+      "ttft_ms": 259398.6,
+      "goal_id": "g_8eb7c4be541c4bc395ac97ad64598db0",
+      "status": "completed",
+      "goal_ms": 255955.6,
+      "cloud_calls": 16,
+      "cloud_input_tokens": 80457,
+      "cloud_output_tokens": 36378,
+      "cloud_cached_input_tokens": 9472,
+      "cloud_reasoning_tokens": 3888,
+      "local_calls": 0,
+      "local_input_tokens": 0,
+      "local_output_tokens": 0,
+      "tasks_planned": 7,
+      "completed_tasks": 7,
+      "failed_tasks": 0,
+      "worker_attempts": 7,
+      "max_concurrency": 2,
+      "final_answer": "# 太阳能、风能、水能比较调研报告\n\n> 本报告整合各分项调研成果，结论以统一口径与假设为前提；报告中不编造缺失数值。\n\n## 1. 引言\n\n本报告对太阳能、风能、水能三类主流可再生能源进行并列比较，围绕**优缺点、成本影响因素、适用场景**三个维度展开，并以汇总表格和场景化选择建议收尾。\n\n比较对象以主流商业化形态为主：太阳能以**光伏发电（PV）**为主，光热发电（CSP）单独标注；风能以**陆上风电**为主，海上风电与分布式小型风电单独标注；水能以**常规水电站（含径流式与水库式）**为主，抽水蓄能与小水电仅作说明、不作为发电主体比较。\n\n成本采用不含补贴的平价口径，以 LCOE 思路和区间定性表述；环境与社会成本以定性比较为主，不折算入 LCOE。由于各类能源 LCOE 具体区间、CAPEX/OPEX 区间及资源门槛数值仍属信息缺口，本报告不做量化排序，结论以资源条件、系统需求与定性成本结构为依据。\n\n## 2. 太阳能分析\n\n### 2.1 基本特征\n\n太阳能资源全球普遍存在但分布不均，核心指标为年水平面总辐照量与等效利用小时数。光伏具有资源普遍、部署灵活、能量密度低、间歇性强的特征；光热发电通过聚光集热与储热具备可调度能力，但资源与投资门槛显著更高。\n\n### 2.2 优点\n\n- 资源普遍、可获得性强，不存在类似水头或风功率密度的强地域门槛。\n- 模块化、部署灵活、建设周期短，可从住宅屋顶扩展至大型地面电站。\n- 运行阶段无燃料成本、无直接排放与噪声，不受燃料价格波动影响。\n- 技术成熟、成本下降显著，运维简单、人力需求低。\n- 可与屋顶、水面、退化土地等空间复用，减少新增占地压力。\n- 光热发电（CSP）配储热后可调度，但适用资源与成本门槛高（单独标注）。\n\n### 2.3 缺点\n\n- 出力受昼夜与云量影响，间歇性与不可控性突出，需储能、灵活电源或电网接纳能力。\n- 能量密度低、大型地面电站占地大，土地紧张或地价高地区成本上升。\n- 出力与负荷时段可能错配，晚高峰供电需储能转移。\n- 并网与系统友好性较弱，高渗透率下存在弃光风险。\n- 占地与生态影响需评估，组件退役回收体系尚不完善。\n- 光热发电（CSP）需强直射辐射、初始投资高、建设周期长且耗水（单独标注）。\n\n### 2.4 成本影响因素\n\n- 初始投资（CAPEX）：组件、逆变器、支架、土建安装、并网接入及前期审批。\n- 光照资源：年辐照与等效利用小时数直接决定单位装机发电量。\n- 土地/空间获取成本：地面电站地价、地形与用地性质；屋顶场景涉及屋面租赁与结构条件。\n- 储能配套需求与配比：是否配储及储能时长显著影响系统成本与 LCOE 口径。\n- 运维成本（OPEX）：清洗、巡检、备件、保险与人力。\n- 组件寿命、衰减率及逆变器中期更换成本。\n- 融资利率与政策条件（补贴仅作定性说明，不改变平价基准）。\n\n### 2.5 适用场景\n\n- 住宅及工商业屋顶分布式：靠近负荷中心，自发自用。\n- 大型地面光伏电站：辐照好、土地资源相对充裕、地价低、接入便利地区。\n- 离网与偏远地区供电：光伏+储能系统，适用于无电或弱电网地区。\n- 光储结合调峰与晚高峰供电；光热发电（CSP）适用于强直射辐射地区的可调度电源需求（单独标注）。\n- 水面、退化土地等复合利用场景。\n\n受限场景：高纬度冬季光照极弱或常年云量高地区经济性下降；土地紧张且地价高地区地面电站受限；无储能配套的强基荷需求场景需谨慎评估。\n\n### 2.6 小结\n\n太阳能核心优势是资源普遍、部署灵活、运行无燃料成本；核心短板是间歇性与系统配套需求、占地与退役回收问题。在辐照达标、屋面/土地可行的前提下，分布式屋顶优先光伏自发自用，资源好、地价低、接入便利地区优先地面电站，无电或弱电网地区优先光储离网。\n\n## 3. 风能分析\n\n### 3.1 基本特征\n\n风能发电功率与风速三次方近似成正比，风资源质量（年均风速、风功率密度、风切变、湍流强度）对发电量与成本影响显著。风电出力波动明显，短时预报误差较大；海上风速更高、更平稳，但建设与运维条件更严苛。\n\n### 3.2 优点\n\n- 资源广泛且可开发规模大，陆上风电场可达数十至数百 MW 级，海上规模更大。\n- 技术成熟、商业化程度高，产业链与运维体系成熟。\n- 运行阶段无燃料成本、排放低、边际发电成本低。\n- 优质风区 LCOE 具竞争力（具体区间待补）。\n- 基础占地小，可与农牧复合利用，无水库淹没与移民问题。\n- 建设周期相对较短、可模块化扩展。\n\n### 3.3 缺点\n\n- 间歇性与波动性强，系统友好性弱，需备用容量、电网调节或储能配套。\n- 能量密度低，陆上需较大间距，海上需协调航运、渔业等用海冲突。\n- 风资源不确定性与选址依赖强，优质风区常远离负荷中心与电网接入点。\n- 噪声与视觉景观影响限制近居民区选址。\n- 存在鸟类、蝙蝠碰撞及栖息地扰动等生态影响，退役叶片处置尚需完善。\n- 海上运维复杂、成本高、可达性差；大部件更换成本与停机损失显著。\n\n### 3.4 成本影响因素\n\n- 风资源条件：年均风速、风功率密度、风切变、湍流强度是最敏感因素。\n- 设备投资：风机主体；海上另加基础结构、海上升压站与海底电缆。\n- 土建安装与施工条件：陆上地形、地质、运输吊装；海上水深、海况、施工窗口与船舶资源。\n- 并网与输电配套：远离负荷中心或需跨区域输电时成本上升。\n- 运维成本（OPEX）：尤其海上可达性差、成本高。\n- 规模效应、选址与生态/用海审批约束。\n- 融资利率与政策条件（补贴仅作定性说明，不改变平价基准）。\n\n### 3.5 适用场景\n\n- 陆上集中式风电场：资源达标、土地条件较好、具备接入能力的区域，为主流形态。\n- 海上风电场（单独标注）：近海风资源优良、水深与海况可施工、临近负荷中心或具备海缆送出条件。\n- 分布式小型风电：离网/微网、偏远地区、农牧场、海岛与通信基站等。\n- 配套储能或多能互补项目：用于平抑波动、提高可再生能源渗透率。\n\n受限场景：资源不足、地形复杂运输困难、近居民区或生态敏感区；海上水深过大、海况恶劣、航运密集或生态敏感海域。\n\n### 3.6 小结\n\n风能核心优势是技术成熟、运行无燃料成本、优质风区度电成本具竞争力、占地与水资源约束小；核心制约是间歇性与系统友好性弱、能量密度低、选址依赖强，以及噪声与生态影响。陆上集中式风场为主流场景，海上风电与分布式小型风电为特定条件下的补充。\n\n## 4. 水能分析\n\n### 4.1 基本特征\n\n水能利用水头与径流量推动水轮机发电，能量密度高、出力相对可控。按开发形式分为径流式（无调节库容、出力随天然径流变化）、水库式（具调节库容，可调峰调频甚至承担部分基荷）以及作为储能设施的抽水蓄能（仅作说明）。\n\n### 4.2 优点\n\n- 能量密度高、单机容量大、电站寿命可达数十年，属长寿命资产。\n- 出力可预测性与调节能力强，具备调节库容的水库式水电是优质调峰、调频和备用资源，系统友好性突出。\n- 运行阶段无燃料成本，发电过程几乎不直接排放温室气体（水库非 CO₂ 排放需单独评估）。\n- 兼具防洪、灌溉、供水、航运等综合利用效益，可分摊部分工程成本。\n- 抽水蓄能可提供大规模长时储能与系统灵活性（仅作说明）。\n- 运行可靠性高、运维相对成熟，适合作为电网骨干电源。\n\n### 4.3 缺点\n\n- 初始投资大、建设周期长，资金占用与融资成本高、回收期长。\n- 淹没与移民安置社会成本高，易引发工期延误与额外成本。\n- 生态影响显著：阻断河流连通性、影响鱼类洄游与栖息地、改变下游水文节律与泥沙输移，水库可能产生温室气体排放。\n- 受水资源季节性与年际变化制约，枯水期与枯水年出力下降，气候变化增加不确定性。\n- 选址受地形地质与流域条件严格限制，高水头、大流量站点有限。\n- 大坝安全与泥沙淤积带来长期运维压力，退役或拆除成本与责任需考虑。\n- 优质站点常位于山区、远离负荷中心，需配套长距离输电。\n\n### 4.4 成本影响因素\n\n- 坝体与水工建筑物建设成本：坝型、坝高、地质条件、地下厂房与引水系统工程量，是 CAPEX 最大构成项。\n- 移民安置与土地/淹没补偿：淹没范围、人口密度、耕地与基础设施补偿标准。\n- 生态保护与减缓措施投入：鱼道、生态流量下泄、植被恢复、下游水文补偿等。\n- 水头与径流量及其季节性：决定单位装机发电量与利用小时数。\n- 调节能力与库容规模：更大库容提高投资但带来调峰收益；径流式造价较低但出力稳定性差。\n- 机电设备与安装成本：水轮机、发电机、金属结构与电气设备。\n- 并网与输电配套成本：站点距负荷中心距离、升压站与长距离输电线路。\n- 运维、泥沙处理与大坝安全维护成本：人工、备件、检修、清淤、安全监测与保险。\n- 融资条件与建设期利息；政策仅作定性说明。\n- LCOE 口径：是否含输电配套、是否分摊综合利用收益、寿命期与折现率设定。\n\n### 4.5 适用场景\n\n- 大中型水库式水电站（流域梯级开发）：水头高、径流量大、具备调节库容的河流，承担调峰调频备用并兼顾综合利用。\n- 径流式水电站：流量相对稳定、不具备大库容条件的河段，成本较低、淹没小，但出力随季节波动。\n- 抽水蓄能电站：风光占比高、调峰储能需求大的电网（仅作说明，不参与发电主体比较）。\n- 小水电/离网型水电：偏远山区、岛屿或电网薄弱社区，需个案评估（单独标注）。\n\n受限场景：生态敏感河段与保护区、移民压力大的人口稠密库区、径流极不稳定且无调节能力的干旱区、地质条件复杂坝址、缺乏输电通道的孤立站点。\n\n### 4.6 小结\n\n水能核心优势在于能量密度高、寿命长、可调节性强、运行期无燃料成本，适合作为系统调峰与骨干电源；核心制约在于初始投资大、建设周期长、淹没移民与生态影响突出、受水文条件与地理约束强。其经济性高度依赖坝址条件、库容规模与移民生态成本，不能仅以单位千瓦造价判断。\n\n## 5. 三类能源对比汇总表\n\n> 口径说明：本表仅汇总三份分项调研成果，未引入新数据或新假设。比较对象为光伏（光热 CSP 单独标注）、陆上风电（海上风电、分布式小型风电单独标注）、常规水电（抽水蓄能、小水电单独标注）。统一假设详见第 7 节。\n\n| 比较维度 | 太阳能（以光伏为主；CSP 单独标注） | 风能（以陆上风电为主；海上/分布式单独标注） | 水能（以常规水电为主；抽蓄/小水电单独标注） |\n|---|---|---|---|\n| **优点** | 资源普遍、可获得性强，无强地域门槛；模块化、部署灵活、建设周期短；运行无燃料成本、无噪声、无直接排放；技术成熟、成本下降显著；可屋顶/水面/退化土地空间复用；运维简单、人力需求低。〔CSP：配储热后可调度，但资源与投资门槛高〕 | 资源广泛、可开发规模大；技术成熟、商业化程度高；运行无燃料成本、排放低、边际成本低；优质风区 LCOE 具竞争力；基础占地小、可与农牧复合利用、无水库淹没与移民问题；建设周期相对短、可模块化扩展 | 能量密度高、单机容量大、寿命长；出力可预测性与调节能力强，是优质调峰/调频/备用资源，系统友好性突出（需调节库容）；运行无燃料成本、几乎不直接排放；兼具防洪、灌溉、供水、航运等综合利用效益；可靠性高、运维成熟。〔抽蓄→大规模长时储能；小水电离网〕 |\n| **缺点** | 间歇与不可控（昼夜、云量），需储能/灵活电源/电网接纳；能量密度低、占地大；日内/季节性出力与负荷错配；并网与系统友好性弱，高渗透下有弃光风险；占地与生态影响；组件退役回收体系不完善。〔CSP：需强直射辐射、投资高、周期长、耗水〕 | 间歇性与波动性强、系统友好性弱，需备用/调节/储能，高比例接入挑战大；能量密度低、土地/海域空间需求大；风资源不确定、选址依赖强，优质风区常远离负荷中心；噪声与视觉影响；鸟类/蝙蝠碰撞与生态扰动、叶片固废处置；海上运维复杂成本高 | 初始投资大、建设周期长、融资成本高、回收期长；淹没与移民安置社会成本高；生态影响显著（阻断河流连通、鱼类洄游、水文节律与泥沙、水库温室气体）；受径流季节与年际变化制约，气候变化增不确定性；选址受地形地质严格限制；大坝安全与泥沙淤积带来长期运维压力；常远离负荷中心需长距离输电 |\n| **成本影响因素** | 初始投资（组件、逆变器、支架、并网接入等）；光照资源（年辐照与等效利用小时数）；土地/空间获取成本；储能配套需求与配比；OPEX（清洗、巡检、备件、保险）；组件寿命与衰减、逆变器更换；融资利率与政策（定性）。LCOE 是否含并网与储能须明确 | 风资源条件（年均风速、风功率密度、风切变、湍流）为最敏感因素；设备投资（风机主体；海上另加基础、升压站、海缆）；土建安装与施工条件；并网与输电配套；OPEX（尤其海上可达性差、成本高）；规模效应与选址/审批约束；融资与政策（定性）。LCOE 是否含并网配套须明确 | 坝体与水工建筑物（最大 CAPEX 项，受坝型/坝高/地质影响）；移民安置与淹没补偿；生态保护与减缓措施；水头与径流量及季节性；调节能力与库容规模；机电设备与安装；并网与长距离输电；OPEX（泥沙清淤、大坝安全监测、检修、保险）；融资条件与建设期利息；政策（定性）。LCOE 是否含输电配套、是否分摊综合利用收益须明确 |\n| **适用场景** | 住宅/工商业屋顶分布式（自发自用，近负荷中心）；资源好、地价低地区大型地面电站；无电/弱电网地区光储离网；光储结合调峰与晚高峰供电（CSP 适用于强直射辐射区可调度电源）；水面/退化土地复合利用。受限：高纬度弱光照、常年多云、土地紧张高地价、无储能配套的强基荷需求 | 陆上集中式风电场（资源达标、土地条件好、具备接入能力），为主流形态；海上风电（近海资源优、近负荷中心，须评估用海冲突与生态）；分布式小型风电（离网/微网、偏远地区、农牧场、海岛、基站）；配套储能或多能互补项目。受限：资源不足、地形复杂、近居民区/生态敏感区、海上水深过大/海况恶劣/航运密集 | 大中型水库式电站（流域梯级开发，调峰调频备用并兼顾综合利用）；径流式电站（流量较稳但无大库容河段，电量型电源）；抽水蓄能（风光占比高、调峰储能需求大电网，仅作说明）；小水电/离网型（偏远山区、岛屿、弱网社区，个案评估）。受限：生态敏感河段、移民压力大库区、径流极不稳定干旱区、地质复杂坝址、缺乏输电通道 |\n| **选择建议要点** | 辐照达标且屋面/土地可行时，分布式屋顶优先自发自用；资源好、地价低、接入便利区域优先地面电站；无电/弱网地区优先光储离网；成本判断优先看辐照资源、占地成本、储能配套与融资条件 | 风资源达标的陆上与沿海区域优先集中式陆上风场；近海资源优且近负荷中心可考虑海上风电（须评估用海冲突与生态）；分散负荷与离网场景用分布式小型风电；高比例接入需配套储能或多能互补 | 水头高、径流大、具调节库容的流域优先大中型水库式（承担调峰调频与综合利用）；流量较稳但无库容河段适量用径流式；风光占比高区域可规划抽蓄（说明性）；经济性须综合坝址、库容、移民与生态成本判断，不能仅看单位千瓦造价 |\n\n### 5.1 主要权衡\n\n1. **可调度性与系统友好性 vs 建设门槛**：水库式水电可调峰调频、系统友好性最强，但初始投资大、周期长、移民与生态成本高、选址受限；光伏与风电部署灵活、周期短，但间歇波动、系统友好性弱，需储能或灵活电源配套。\n2. **资源普遍性 vs 空间/生态约束**：太阳能资源分布最普遍、可空间复用，但能量密度低、占地大、存在退役回收问题；风能优质资源区常远离负荷中心，噪声、视觉与生态影响限制选址；水能站点受高水头、大流量稀缺性与生态敏感河段限制，且常远离负荷中心。\n3. **成本敏感项不同**：光伏高度敏感于光照资源、土地/空间成本与储能配套；风电高度敏感于风资源条件、设备投资、施工条件与运维；水电高度敏感于坝体土建、移民安置与生态减缓投入、水头与径流条件及库容规模，且对融资成本更敏感。\n4. **按场景互补而非相互替代**：三者宜按资源禀赋与系统需求分工——光伏适合分布式屋顶与光储离网；风电适合资源达标区陆上集中式开发及特定海上场景；水电适合具备调节库容的流域梯级开发，承担调峰调频与骨干电源，并为接纳高比例风光提供调节资源。\n\n## 6. 场景化选择建议\n\n> 以下建议默认满足三项前提：当地资源达到经济开发门槛；并网/微网接入条件可承受；成本口径明确（平价口径，LCOE 是否含并网、储能、输电配套须显式说明）。本报告不给出三者量化排序。\n\n### 6.1 并网大规模发电\n\n- **建议**：有合格流域站点（高水头、大径流、可建调节库容）时，优先开发大中型水库式水电作为骨干电源，承担调峰、调频与备用；若无合格水电站点，在风资源达标、土地条件好、接入便利区域优先建设陆上集中式风电场；在辐照达标、地价低、接入条件好区域同步建设大型地面光伏电站。高比例风光并网须配套储能或灵活调节电源。\n- **依据**：水电可调节性最强但建设门槛高；风电集中式为主流形态；光伏资源普遍但间歇性突出、高渗透有弃光风险。\n\n### 6.2 偏远地区离网\n\n- **建议**：光照尚可且负荷分散时，优先光储离网系统；年均风速达标、负荷小且分散时，选择分布式小型风电或风光储微网；具备小水电条件时个案评估小水电离网。不建议在无合格站点、无稳定径流区域强行配置常规水电，也不建议无储能配套下以光伏单独承担夜间负荷。\n- **依据**：光伏适用无电/弱网地区光储离网；风电适用离网/微网但须以风资源达标为前提；小水电仅个案评估。\n\n### 6.3 家庭用户\n\n- **建议**：屋面条件可行、辐照达标的住宅，优先安装屋顶分布式光伏，按自发自用、余电上网配置；峰谷价差明显或夜间负荷占比高时配套户用储能。仅当住户位于风资源良好、周边无遮挡、噪声与视觉影响可接受的独立住宅或农牧场时，考虑分布式小型风电与光伏互补。城市高密度住宅区不建议配置小型风电；家庭用户不宜以水电作为独立电源。\n- **依据**：光伏分布式靠近负荷中心、运维简单；风电噪声与视觉影响限制居民密集区应用。\n\n### 6.4 工业用电\n\n- **建议**：厂区屋面/闲置土地条件允许且辐照达标时，建设工商业分布式光伏自发自用；连续生产负荷必须采用光伏（或风电）+储能/可调节电源组合，不以单一间歇电源承担连续生产负荷；大负荷连续生产且区域风电资源达标时，可考虑陆上集中式风电通过绿电交易或直供方式供电，但须以接入与合同条件可行前提。不建议在无合格站点区域为工业负荷新建常规水电。\n- **依据**：风光系统友好性弱，工业连续负荷对稳定性要求高；水电调节能力强但选址受限，只能作为可获得的调节资源纳入组合。\n\n### 6.5 不同资源禀赋地区\n\n- **光照优、土地/屋面充足、地价低地区**：优先地面光伏电站或分布式光伏，需要时配套储能；强直射辐射区且有可调度电源需求时，可单独评估光热（CSP）。\n- **风资源达标且土地条件好的地区**：优先陆上集中式风电；近海资源优且近负荷中心时可评估海上风电，但须完成用海冲突与生态评估。\n- **高水头、大径流、具备调节库容的流域**：优先大中型水库式水电；流量较稳但无库容河段可适量采用径流式；风光占比高的大电网可规划抽水蓄能（说明性）。\n- **资源贫乏地区**：不建议强行大规模开发单一品类，应优先跨区域输电/外购绿电或多能互补微网，并将储能条件纳入方案。\n\n### 6.6 选择建议总结表\n\n| 场景 | 明确选择建议 | 关键前提 |\n|---|---|---|\n| 并网大规模发电 | 有合格流域站点优先水库式水电作骨干；否则资源达标区优先陆上集中风电，并行地面光伏；高比例风光须配储能/调节 | 资源达标、接入可行、LCOE 口径明确 |\n| 偏远地区离网 | 优先光储离网；风资源达标区用分布式小型风电或风光储微网；小水电个案评估 | 负荷分散、无强电网、须配储能 |\n| 家庭用户 | 优先屋顶分布式光伏自发自用；峰谷价差或夜间负荷高时配户储；居民密集区不做小风电 | 屋面可行、辐照达标 |\n| 工业用电 | 工商业分布式光伏自发自用；连续生产负荷必须配储能或可调节电源；区域风电达标可考虑集中风电直供/绿电交易 | 接入可行、配套明确 |\n| 资源禀赋良好地区 | 光照优→光伏（CSP 单独评估）；风资源达标→陆上风电（近海另评海上）；水头径流库容具备→水库式水电 | 资源实测达标、生态与用海评估通过 |\n| 资源贫乏地区 | 不建议强行大规模单一开发；优先外购绿电或多能互补微网，储能纳入方案 | 本地资源不达经济开发门槛 |\n\n## 7. 假设条件与信息缺口\n\n### 7.1 统一假设条件\n\n1. **技术成熟度假设**：三类技术均视为已商业化、可大规模部署的成熟技术；不考虑尚处示范阶段的突破性技术（如新型光伏材料、漂浮式风电远期形态）作为比较基准。\n2. **典型项目规模假设**：太阳能按集中式光伏电站（数十至数百 MW 级）与分布式屋顶（kW 至 MW 级）两类考虑；风能按陆上风电场（数十至数百 MW 级）考虑，海上风电单独标注；水能按中型至大型常规水电站（数十至数百 MW 级以上）考虑，小型水电单独标注。\n3. **补贴与政策假设**：成本比较以**不含补贴的平价口径**为主，补贴、税收优惠、绿证等政策因素仅作成本影响因素定性说明，不改变基准排名。\n4. **地理区域假设**：结论具有通用性，但以资源条件达到经济开发门槛的地区为前提；不针对某一国家的资源禀赋或电价水平做定量结论。\n5. **成本口径假设**：成本以区间形式给出，采用 LCOE 思路，寿命期按行业常见区间设定，折现率取中性水平；比较时明确是否含并网与储能配套，未含时单独说明。\n6. **时间基准假设**：数据与成本水平以近年公开资料为基准，不预测远期技术学习曲线带来的成本变化，必要时以“趋势性判断”表述。\n7. **环境与社会成本假设**：生态影响、移民安置等以定性比较为主，不折算为货币成本计入 LCOE。\n8. **数据来源假设**：优先引用国际机构与行业公开统计口径；若不同来源口径不一致，须注明差异来源与取值范围，避免单一数字结论。\n\n### 7.2 信息缺口\n\n- 三类能源 LCOE 具体区间及其口径（是否含并网、储能、输电配套）尚缺，本报告不做量化排序。\n- 典型项目规模 CAPEX/OPEX 区间、经济开发资源门槛具体数值（等效利用小时数、风速/风功率密度阈值、水头与径流门槛等）尚缺，执行时须以当地实测数据核定。\n- 生态影响与移民安置成本的量化描述缺失，本报告仅作定性否决/约束条件使用。\n\n## 8. 结论\n\n1. **先资源、后技术**：选择顺序应先是当地资源是否达到经济开发门槛，再是系统需要电量还是调节能力，最后才是成本比较；资源不达标时，任何技术排序都不成立。\n2. **水电定位为调节资源与骨干电源**：仅在具备调节库容的合格流域优先开发，不能为各类场景普遍新建；其核心价值是为高比例风光提供接纳条件与调峰调频能力。\n3. **光伏与风电是电量型主力，但必须绑定配套条件**：光伏优先屋顶自发自用与光储离网，资源好、地价低区域优先地面电站；风电优先资源达标区陆上集中式开发，近海条件适宜时评估海上风电，分散离网场景用分布式小型风电；高比例接入或连续负荷必须配储能或可调节电源。\n4. **成本结论以口径为前提**：由于 LCOE、CAPEX/OPEX 区间与资源门槛数值仍为信息缺口，本报告不给出三者量化排序；任何项目级决策须补充折现率、寿命期、是否含并网与储能配套后再做数值比较。\n5. **生态与社会成本定性进入决策**：在假设中不折算入 LCOE，但作为选址与方案否决条件（生态敏感河段、移民压力大库区、鸟类/蝙蝠敏感区、用海冲突区）必须前置评估。",
+      "resources": {
+        "samples": 1029,
+        "cpu_percent_mean": 18.3,
+        "cpu_percent_max": 75.8,
+        "ram_available_min_mb": 292.6,
+        "ram_available_mean_mb": 1137.3,
+        "gpu_util_mean": 70.8,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 4062.5,
+        "vram_free_min_mb": 33.5
+      }
+    },
+    {
+      "task_id": "complex_energy",
+      "category": "complex",
+      "repeat": 2,
+      "ok": false,
+      "returncode": 1,
+      "error": "目标失败：请分别调研太阳能、风能、水能，比较它们的优缺点、成本影响因素和适用场景，并用表格总结、给出选择建议；报告需分节、结论明确并说明假设条件。\r\n目标 ID：g_6449df399b344d808215168a3c75b862\r\n任务：3/6 完成，1 失败\r\n原因：任务「T4 / 比较三种能源并制作对比表格」失败：请补充太阳能调研内容（优缺点、成本影响因素、适用场景，可参照风能、水能的结构），并以此为基础制作一个 Markdown 对比表格：以太阳能、风能、水能三列为能源，以“优点、缺点、成本影响因素、适用场景”为行（或行列互换），完整呈现三个维度的对比。表格后增加一段简要比较总结，明确指出三者在出力稳定性、单位成本、主要成本驱动因素、生态/土地影响和适用场景上的核心差异；同时保留并统一说明假设条件。\r\n",
+      "wall_ms": 179618.4,
+      "ttft_ms": null,
+      "goal_id": "g_6449df399b344d808215168a3c75b862",
+      "status": "failed",
+      "goal_ms": 176284.7,
+      "cloud_calls": 9,
+      "cloud_input_tokens": 17004,
+      "cloud_output_tokens": 9669,
+      "cloud_cached_input_tokens": 7040,
+      "cloud_reasoning_tokens": 2303,
+      "local_calls": 4,
+      "local_input_tokens": 6980,
+      "local_output_tokens": 4815,
+      "tasks_planned": 6,
+      "completed_tasks": 3,
+      "failed_tasks": 1,
+      "worker_attempts": 6,
+      "max_concurrency": 3,
+      "final_answer": null,
+      "resources": {
+        "samples": 712,
+        "cpu_percent_mean": 14.3,
+        "cpu_percent_max": 69.1,
+        "ram_available_min_mb": 2457.8,
+        "ram_available_mean_mb": 2844.0,
+        "gpu_util_mean": 71.3,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2852.1,
+        "vram_free_min_mb": 1243.9
+      }
+    },
+    {
+      "task_id": "complex_energy",
+      "category": "complex",
+      "repeat": 3,
+      "ok": false,
+      "returncode": 1,
+      "error": "目标失败：请分别调研太阳能、风能、水能，比较它们的优缺点、成本影响因素和适用场景，并用表格总结、给出选择建议；报告需分节、结论明确并说明假设条件。\r\n目标 ID：g_de7cedf144974e28b382df8016b978fe\r\n任务：3/7 完成，1 失败\r\n原因：任务「compare_energy_sources / 比较太阳能、风能、水能的优缺点、成本因素与适用场景」失败：请将工件改写为横向比较：按“优缺点、成本影响因素、适用场景”三个维度分段，每个维度下写出至少2条明确的对比结论（直接点出相同点与差异点，如“太阳能与风能同属间歇性电源，水能可调度；风能与水能均需大量土地/库区占用，太阳能可用屋顶和复用土地”），并为每个维度附一张三列对比表（太阳能/风能/水能）便于后续成表。补充一段“各自相对优势与劣势”的归纳，说明选择依据。统一编号，删除重复的“5.”。核对风能优点，把“稳定电力输出/调峰电源”改为风能实际优势（如零燃料成本、度电成本随规模下降），不要与事实矛盾，也不要引入前三项调研之外的新数据。\r\n",
+      "wall_ms": 179505.5,
+      "ttft_ms": null,
+      "goal_id": "g_de7cedf144974e28b382df8016b978fe",
+      "status": "failed",
+      "goal_ms": 176723.6,
+      "cloud_calls": 11,
+      "cloud_input_tokens": 19249,
+      "cloud_output_tokens": 14639,
+      "cloud_cached_input_tokens": 8960,
+      "cloud_reasoning_tokens": 3268,
+      "local_calls": 6,
+      "local_input_tokens": 10185,
+      "local_output_tokens": 3648,
+      "tasks_planned": 7,
+      "completed_tasks": 3,
+      "failed_tasks": 1,
+      "worker_attempts": 8,
+      "max_concurrency": 3,
+      "final_answer": null,
+      "resources": {
+        "samples": 712,
+        "cpu_percent_mean": 6.9,
+        "cpu_percent_max": 43.2,
+        "ram_available_min_mb": 2455.5,
+        "ram_available_mean_mb": 2732.2,
+        "gpu_util_mean": 51.1,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2780.9,
+        "vram_free_min_mb": 1315.1
+      }
+    }
+  ],
+  "finished_at": "2026-12-26T17:58:41.245031+08:00",
+  "summary": {
+    "overall": {
+      "wall_ms": {
+        "n": 9,
+        "mean": 100321.422,
+        "median": 64126.6,
+        "p95": 227663.46
+      },
+      "ttft_ms": {
+        "n": 7,
+        "mean": 77486.9,
+        "median": 61978.5,
+        "p95": 205321.8
+      },
+      "cloud_calls": {
+        "n": 9,
+        "mean": 7.556,
+        "median": 6.0,
+        "p95": 14.0
+      },
+      "cloud_input_tokens": {
+        "n": 9,
+        "mean": 17251.556,
+        "median": 8081.0,
+        "p95": 55973.8
+      },
+      "cloud_output_tokens": {
+        "n": 9,
+        "mean": 9161.667,
+        "median": 5286.0,
+        "p95": 27682.4
+      },
+      "cloud_tokens": {
+        "n": 9,
+        "mean": 26413.222,
+        "median": 13213.0,
+        "p95": 83656.2
+      },
+      "local_calls": {
+        "n": 9,
+        "mean": 1.111,
+        "median": 0.0,
+        "p95": 5.2
+      },
+      "tasks_planned": {
+        "n": 9,
+        "mean": 3.333,
+        "median": 2.0,
+        "p95": 7.0
+      },
+      "worker_attempts": {
+        "n": 9,
+        "mean": 3.444,
+        "median": 2.0,
+        "p95": 7.6
+      },
+      "max_concurrency": {
+        "n": 9,
+        "mean": 1.667,
+        "median": 1.0,
+        "p95": 3.0
+      },
+      "completion_rate": 0.7778
+    },
+    "simple": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 26122.967,
+        "median": 29066.4,
+        "p95": 29551.14
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 25953.5,
+        "median": 28963.2,
+        "p95": 29276.58
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 4.0,
+        "median": 4.0,
+        "p95": 4.0
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 3701.333,
+        "median": 3708.0,
+        "p95": 3736.8
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 1401.667,
+        "median": 1562.0,
+        "p95": 1624.1
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 5103.0,
+        "median": 5218.0,
+        "p95": 5326.9
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "completion_rate": 1.0
+    },
+    "medium": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 68568.833,
+        "median": 64126.6,
+        "p95": 77949.25
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 68383.067,
+        "median": 64028.1,
+        "p95": 77631.15
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 6.667,
+        "median": 6.0,
+        "p95": 7.8
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 9150.0,
+        "median": 8081.0,
+        "p95": 11136.5
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 5854.667,
+        "median": 5286.0,
+        "p95": 6960.0
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 15004.667,
+        "median": 13213.0,
+        "p95": 18081.1
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 2.0,
+        "p95": 2.9
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 2.0,
+        "p95": 2.9
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 1.333,
+        "median": 1.0,
+        "p95": 1.9
+      },
+      "completion_rate": 1.0
+    },
+    "complex": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 206272.467,
+        "median": 179618.4,
+        "p95": 251685.99
+      },
+      "ttft_ms": {
+        "n": 1,
+        "mean": 259398.6,
+        "median": 259398.6,
+        "p95": 259398.6
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 12.0,
+        "median": 11.0,
+        "p95": 15.5
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 38903.333,
+        "median": 19249.0,
+        "p95": 74336.2
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 20228.667,
+        "median": 14639.0,
+        "p95": 34204.1
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 59132.0,
+        "median": 33888.0,
+        "p95": 108540.3
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 3.333,
+        "median": 4.0,
+        "p95": 5.8
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 6.667,
+        "median": 7.0,
+        "p95": 7.0
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 7.0,
+        "median": 7.0,
+        "p95": 7.9
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 2.667,
+        "median": 3.0,
+        "p95": 3.0
+      },
+      "completion_rate": 0.3333
+    }
+  }
+}

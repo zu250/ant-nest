@@ -306,6 +306,26 @@ scripts/        Windows 启动、快捷方式、定时目标、发布包
 tests/          自动测试
 ```
 
+## 性能基准与回归守卫
+
+固定任务在 `benchmarks/perf_tasks.json`（simple / medium / complex）。复现命令：
+
+```powershell
+# 用 v0.1.0 工作树或当前版本采集同一任务集
+python scripts/perf_benchmark.py run --label baseline-v0.1.0 \
+  --code-root .tmp/benchmark-v0.1.0 --repeats 3 --preload \
+  --output data/benchmarks/baseline_v0.1.0.json
+python scripts/perf_benchmark.py run --label candidate-v0.2 \
+  --repeats 3 --preload --stream \
+  --output data/benchmarks/candidate_v0.2.json
+
+python scripts/perf_benchmark.py compare \
+  --baseline data/benchmarks/baseline_v0.1.0.json \
+  --candidate data/benchmarks/candidate_v0.2.json
+```
+
+守卫检查云端平均/P95 Token、云端调用次数、完成率；本地调用次数单独警告。基准报告包含 wall/TTFT、Token、调用次数、工蚁任务数/尝试数/最大并发、资源采样和最终答案。当前实测对照见 `benchmarks/results/`；未通过守卫的候选不能宣布升级成功。
+
 ## 测试
 
 ```powershell
