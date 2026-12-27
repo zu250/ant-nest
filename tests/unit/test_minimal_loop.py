@@ -30,6 +30,7 @@ from ant_nest.schemas import (
     Artifact,
     ArtifactKind,
     ArtifactStatus,
+    ExecutionMode,
     Goal,
     GoalCreate,
     GoalStatus,
@@ -1006,3 +1007,109 @@ def test_cli_run_end_to_end_with_mock_http(
     assert len(finals) == 1
     assert "太阳能清洁且可再生" in finals[0].read_text(encoding="utf-8")
     assert (data_dir / "ant_nest.db").is_file()
+
+
+async def test_balanced_mode_uses_local_gate_and_local_merge(tmp_path: Path) -> None:
+    body_one = "太阳能优势包括清洁、可再生、无燃料成本，适合分布式发电和建筑屋顶。"
+    db, _, queen, engine = await _make_engine(
+        tmp_path,
+        _two_task_plan(),
+        [_response(_worker_json("优势摘要", body_one))],
+        execution_mode="balanced",
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="请整理太阳能优势并形成结论", title="太阳能报告", allow_cloud_workers=False)
+        )
+
+        assert result.goal.execution_mode is ExecutionMode.BALANCED
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert queen.plan_calls == 0
+        assert queen.reviews == []
+        assert queen.synthesize_calls == 0
+        assert result.final_path is not None
+        text = result.final_path.read_text(encoding="utf-8")
+        assert body_one in text
+        assert result.goal.api_call_budget == 2
+    finally:
+        await db.close()
+
+
+async def test_deep_mode_uses_local_merge_for_multiple_accepted_tasks(tmp_path: Path) -> None:
+    body_one = "太阳能优势包括清洁、可再生、无燃料成本，适合分布式发电和建筑屋顶。"
+    body_two = "综合来看，太阳能适合住宅、园区与分布式电站，但需要储能和政策支持才能稳定供电。"
+    db, _, queen, engine = await _make_engine(
+        tmp_path,
+        _two_independent_plan(),
+        [
+            _response(_worker_json("优势摘要", body_one)),
+            _response(_worker_json("结论摘要", body_two)),
+        ],
+        execution_mode="deep",
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="请整理太阳能优势并形成结论", title="太阳能报告", allow_cloud_workers=False)
+        )
+        assert result.goal.execution_mode is ExecutionMode.DEEP
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert queen.plan_calls == 1
+        assert queen.reviews == []
+        assert queen.synthesize_calls == 0
+        text = result.final_path.read_text(encoding="utf-8")
+        assert "# 太阳能报告" in text and body_one in text and body_two in text
+        assert result.goal.api_call_budget == 3
+    finally:
+        await db.close()
+
+
+async def test_balanced_mode_asks_cloud_review_for_code_task(tmp_path: Path) -> None:
+    code = "```python\ndef add(a, b):\n    return a + b\n```\n示例和三个断言测试均满足要求。"
+    draft = PlanDraft(
+        summary="代码任务",
+        tasks=[TaskSpec(
+            key="T1", title="编写 Python 函数", description="请写一个 Python 函数 add 并给出断言测试",
+            acceptance_criteria=["函数正确", "有断言测试"], complexity=2,
+        )],
+    )
+    db, _, queen, engine = await _make_engine(
+        tmp_path, draft, [_response(_worker_json("实现", code))], execution_mode="balanced",
+    )
+    try:
+        result = await engine.run_goal(
+            GoalCreate(prompt="请写一个 Python 函数", title="代码任务", allow_cloud_workers=False)
+        )
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert len(queen.reviews) == 1
+        assert queen.synthesize_calls == 0
+    finally:
+        await db.close()
+
+
+async def test_fast_mode_uses_one_direct_call_even_with_code_words(tmp_path: Path) -> None:
+    db, _, queen, engine = await _make_engine(
+        tmp_path, _single_task_plan(), [], execution_mode="fast",
+    )
+
+    async def answer_direct(goal: Goal) -> str:
+        return "FAST 模式的直接回答"
+
+    queen.answer_direct = answer_direct  # type: ignore[attr-defined]
+    try:
+        result = await engine.run_goal(
+            GoalCreate(
+                prompt="请写一个 Python 函数，这是一段比较长的说明但 FAST 不启动复杂蚁群",
+                title="FAST 直答",
+                allow_cloud_workers=False,
+            )
+        )
+        assert result.goal.execution_mode is ExecutionMode.FAST
+        assert result.goal.status is GoalStatus.COMPLETED
+        assert queen.plan_calls == 0
+        assert queen.reviews == []
+        assert queen.synthesize_calls == 0
+        assert result.final_path is not None
+        assert result.final_path.read_text(encoding="utf-8") == "FAST 模式的直接回答"
+        assert result.goal.api_call_budget == 1
+    finally:
+        await db.close()

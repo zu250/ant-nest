@@ -1,0 +1,1098 @@
+{
+  "label": "v03-baseline-v0.2.0",
+  "code_root": "E:\\1\\ant-nest\\.tmp\\benchmark-v0.2.0",
+  "env_file": "E:\\1\\ant-nest\\.env",
+  "started_at": "2026-12-27T08:41:37.205832+08:00",
+  "tasks": [
+    {
+      "id": "qa_water",
+      "category": "qa",
+      "mode": "fast",
+      "prompt": "海水为什么是咸的？请用三句话简要说明。",
+      "quality_rubric": [
+        "三句话",
+        "说明盐分来源与蒸发浓缩",
+        "事实准确"
+      ]
+    },
+    {
+      "id": "text_distill",
+      "category": "text",
+      "mode": "balanced",
+      "prompt": "请把下面这段杂乱的项目周会记录整理成结构化 Markdown 纪要，保留所有决定、负责人和截止日期，不要添加原记录没有的信息。\n\n周三项目周会：小李负责在1月10日前完成登录页改版；小王需要在1月8日前补齐接口文档。大家决定先冻结需求，下周只修复阻塞发布的缺陷。测试团队由小陈负责，1月12日前给出回归测试结果。另：发布窗口暂定1月15日，若回归不通过则顺延；市场部小周负责1月11日前更新发布说明。登录页的配色方案还未定，等设计评审后决定。",
+      "quality_rubric": [
+        "保留全部负责人/日期/决定",
+        "结构化 Markdown",
+        "无添加事实"
+      ]
+    },
+    {
+      "id": "code_slug",
+      "category": "code",
+      "mode": "fast",
+      "prompt": "请用 Python 写一个函数 is_even(n)，返回 True 当 n 是偶数，否则返回 False。请在同一代码块中给出一个示例和至少三个断言测试，确保可直接运行。",
+      "quality_rubric": [
+        "函数可运行",
+        "奇偶判断正确",
+        "至少三个有效断言",
+        "有示例"
+      ]
+    },
+    {
+      "id": "multi_energy_plan",
+      "category": "multi_step",
+      "mode": "deep",
+      "prompt": "请完成一份面向社区的小型节能改造方案，按以下步骤交付：\n1. 列出家庭节电的三个主要措施，并说明每项的实施成本与预计节省；\n2. 给出一个 7 天执行清单；\n3. 说明如何验证节能效果，并列出至少两个注意事项。\n最终请合并成一份完整报告，明确假设条件。",
+      "quality_rubric": [
+        "三个措施均有成本与节省",
+        "7天清单",
+        "效果验证与两个注意事项",
+        "假设条件"
+      ]
+    },
+    {
+      "id": "long_context",
+      "category": "long_context",
+      "mode": "balanced",
+      "prompt_file": "benchmarks/fixtures/v03_long_context.txt",
+      "quality_rubric": [
+        "三个项目负责人和状态正确",
+        "Alpha 两个延期原因",
+        "120字内风险摘要",
+        "无材料外信息"
+      ]
+    }
+  ],
+  "repeats": 3,
+  "preload_s": null,
+  "cold_first_per_task": true,
+  "use_task_modes": false,
+  "runs": [
+    {
+      "task_id": "qa_water",
+      "category": "qa",
+      "repeat": 1,
+      "cold_warm": "cold",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 23249.4,
+      "ttft_ms": 22989.9,
+      "goal_id": "g_beb752a759cc4c8fbb6ca0f27edf213b",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 19802.2,
+      "cloud_calls": 3,
+      "cloud_input_tokens": 3583,
+      "cloud_output_tokens": 1537,
+      "cloud_cached_input_tokens": 2688,
+      "cloud_reasoning_tokens": 929,
+      "local_calls": 2,
+      "local_input_tokens": 1701,
+      "local_output_tokens": 166,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 2,
+      "max_concurrency": 1,
+      "final_answer": "海水中的盐分主要来自于岩石风化释放的矿物质；河流将这些盐分带入海洋；水分蒸发过程中盐分被浓缩，导致海水越来越咸。",
+      "resources": {
+        "samples": 92,
+        "cpu_percent_mean": 13.8,
+        "cpu_percent_max": 39.4,
+        "ram_available_min_mb": 2965.3,
+        "ram_available_mean_mb": 3176.6,
+        "gpu_util_mean": 35.9,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2771.6,
+        "vram_free_min_mb": 1324.4
+      }
+    },
+    {
+      "task_id": "qa_water",
+      "category": "qa",
+      "repeat": 2,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 18957.3,
+      "ttft_ms": 18717.7,
+      "goal_id": "g_eb6cafaa10c84a40b7c26c66b4d30e89",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 15629.5,
+      "cloud_calls": 3,
+      "cloud_input_tokens": 3604,
+      "cloud_output_tokens": 1248,
+      "cloud_cached_input_tokens": 2688,
+      "cloud_reasoning_tokens": 774,
+      "local_calls": 2,
+      "local_input_tokens": 1711,
+      "local_output_tokens": 177,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 2,
+      "max_concurrency": 1,
+      "final_answer": "海水中的盐分主要来源于陆地上的岩石风化，将矿物质盐带入海洋。海底热液活动和火山活动补充盐分。蒸发使盐分在海水中浓缩，从而导致海水变咸。",
+      "resources": {
+        "samples": 75,
+        "cpu_percent_mean": 12.2,
+        "cpu_percent_max": 33.7,
+        "ram_available_min_mb": 2993.7,
+        "ram_available_mean_mb": 3022.1,
+        "gpu_util_mean": 34.6,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2771.6,
+        "vram_free_min_mb": 1324.4
+      }
+    },
+    {
+      "task_id": "qa_water",
+      "category": "qa",
+      "repeat": 3,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 22714.2,
+      "ttft_ms": 22497.9,
+      "goal_id": "g_9b2abab6c5654451b8e123d454f7f4ac",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 19483.7,
+      "cloud_calls": 4,
+      "cloud_input_tokens": 4732,
+      "cloud_output_tokens": 1389,
+      "cloud_cached_input_tokens": 3456,
+      "cloud_reasoning_tokens": 583,
+      "local_calls": 3,
+      "local_input_tokens": 2594,
+      "local_output_tokens": 279,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 3,
+      "max_concurrency": 1,
+      "final_answer": "海水盐分主要来自岩石风化后随河流搬运入海的溶解盐。海底火山和热液活动释放矿物质。太阳蒸发使水蒸气离开而盐分留在海洋中，导致盐度升高。",
+      "resources": {
+        "samples": 90,
+        "cpu_percent_mean": 12.5,
+        "cpu_percent_max": 32.7,
+        "ram_available_min_mb": 2982.1,
+        "ram_available_mean_mb": 2992.6,
+        "gpu_util_mean": 39.1,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2773.6,
+        "vram_free_min_mb": 1322.4
+      }
+    },
+    {
+      "task_id": "text_distill",
+      "category": "text",
+      "repeat": 1,
+      "cold_warm": "cold",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 26517.9,
+      "ttft_ms": 26367.0,
+      "goal_id": "g_5e79d20f62474fa79cd7604039924438",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 23189.4,
+      "cloud_calls": 2,
+      "cloud_input_tokens": 3145,
+      "cloud_output_tokens": 1655,
+      "cloud_cached_input_tokens": 1920,
+      "cloud_reasoning_tokens": 1017,
+      "local_calls": 1,
+      "local_input_tokens": 1170,
+      "local_output_tokens": 294,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "### 项目周会纪要\n\n- **决定**:\n  - 冻结需求，下周只修复阻塞发布的缺陷\n  - 发布窗口暂定1月15日，若回归不通过则顺延\n  - 登录页配色方案还未定，等设计评审后决定\n\n- **负责人及截止日期**:\n  - 小李：在1月10日前完成登录页改版\n  - 小王：在1月8日前补齐接口文档\n  - 小陈：在1月12日前给出回归测试结果\n  - 小周：在1月11日前更新发布说明\n\n### 会议安排\n\n- 小李负责1月10日前完成登录页改版\n- 小王需要在1月8日前补齐接口文档\n- 测试团队由小陈负责，并在1月12日前给出回归测试结果\n- 市场部小周负责1月11日前更新发布说明\n- 登录页配色方案还未定，等设计评审后决定",
+      "resources": {
+        "samples": 105,
+        "cpu_percent_mean": 16.1,
+        "cpu_percent_max": 50.0,
+        "ram_available_min_mb": 2950.2,
+        "ram_available_mean_mb": 3102.6,
+        "gpu_util_mean": 43.9,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2771.6,
+        "vram_free_min_mb": 1324.4
+      }
+    },
+    {
+      "task_id": "text_distill",
+      "category": "text",
+      "repeat": 2,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 18692.1,
+      "ttft_ms": 18450.0,
+      "goal_id": "g_4feae1399d0948db8afca97892051478",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 15405.1,
+      "cloud_calls": 2,
+      "cloud_input_tokens": 3048,
+      "cloud_output_tokens": 1168,
+      "cloud_cached_input_tokens": 2304,
+      "cloud_reasoning_tokens": 684,
+      "local_calls": 1,
+      "local_input_tokens": 1153,
+      "local_output_tokens": 188,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "### 项目周会纪要\n- **决定**：先冻结需求，下周只修复阻塞发布的缺陷。\n- **决定**：发布窗口暂定1月15日，若回归不通过则顺延。\n- **决定**：登录页配色方案还未定，等设计评审后决定。\n- **负责人及截止日期**：小李 1月10日前完成登录页改版；小王 1月8日前补齐接口文档；小陈 1月12日前给出回归测试结果；小周 1月11日前更新发布说明。",
+      "resources": {
+        "samples": 74,
+        "cpu_percent_mean": 13.1,
+        "cpu_percent_max": 50.8,
+        "ram_available_min_mb": 2953.4,
+        "ram_available_mean_mb": 2960.0,
+        "gpu_util_mean": 37.6,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2773.6,
+        "vram_free_min_mb": 1322.4
+      }
+    },
+    {
+      "task_id": "text_distill",
+      "category": "text",
+      "repeat": 3,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 24733.1,
+      "ttft_ms": 24604.4,
+      "goal_id": "g_132c5cb58f4349098310ec9640678c9f",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 21496.7,
+      "cloud_calls": 2,
+      "cloud_input_tokens": 3091,
+      "cloud_output_tokens": 1826,
+      "cloud_cached_input_tokens": 2304,
+      "cloud_reasoning_tokens": 1341,
+      "local_calls": 1,
+      "local_input_tokens": 1164,
+      "local_output_tokens": 224,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "### 项目周会纪要\n- **决定**\n  - 需求冻结\n  - 下周只修复阻塞发布的缺陷\n- **负责人及截止日期**\n  - 小李：1月10日前完成登录页改版\n  - 小王：1月8日前补齐接口文档\n  - 小陈：1月12日前给出回归测试结果\n  - 小周：1月11日前更新发布说明\n- **发布安排**\n  - 发布窗口暂定1月15日\n  - 若回归不通过则顺延\n- **待定事项**\n  - 登录页的配色方案未定，等设计评审后决定",
+      "resources": {
+        "samples": 98,
+        "cpu_percent_mean": 12.5,
+        "cpu_percent_max": 40.1,
+        "ram_available_min_mb": 2935.5,
+        "ram_available_mean_mb": 2943.6,
+        "gpu_util_mean": 34.1,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2773.6,
+        "vram_free_min_mb": 1322.4
+      }
+    },
+    {
+      "task_id": "code_slug",
+      "category": "code",
+      "repeat": 1,
+      "cold_warm": "cold",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 37868.7,
+      "ttft_ms": 37548.9,
+      "goal_id": "g_5aa32fa1f75c48d4bc5ffa8e0e5aa745",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 34462.7,
+      "cloud_calls": 4,
+      "cloud_input_tokens": 5474,
+      "cloud_output_tokens": 2358,
+      "cloud_cached_input_tokens": 3840,
+      "cloud_reasoning_tokens": 1101,
+      "local_calls": 3,
+      "local_input_tokens": 3053,
+      "local_output_tokens": 687,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 3,
+      "max_concurrency": 1,
+      "final_answer": "# 编写 is_even 函数及其测试示例\n\n在同一个代码块中定义函数 `is_even(n)`，并提供至少一个函数调用示例和三个断言测试，包括偶数和奇数情况。同时添加至少一个使用 `is_even` 函数的输出语句。\n\n以下是完整的代码示例：\n\n```python\ndef is_even(n):\n    return n % 2 == 0\n\n# 使用函数\nprint(is_even(2))\nprint(is_even(0))\nprint(is_even(10))\n\n# 断言测试\nassert is_even(2) is True\nassert is_even(0) is True\nassert is_even(10) is True\nassert is_even(1) is False\nassert is_even(3) is False\nassert is_even(-5) is False\n```\n\n在上述代码块中，我们定义了函数 `is_even(n)`，其判断输入 `n` 是否为偶数，并返回相应的布尔值。同时提供了几个示例调用，例如 `print(is_even(2))`，展示了函数的使用方法。此外，我们添加了多个断言测试，用于验证函数的行为是否符合预期，例如 `assert is_even(2) is True` 确保输入 2 的结果是 True，以此来确保代码的正确性。\n\n请注意，上述代码可以直接复制到 Python 解释器或脚本中运行，无需额外依赖。",
+      "resources": {
+        "samples": 150,
+        "cpu_percent_mean": 16.1,
+        "cpu_percent_max": 59.7,
+        "ram_available_min_mb": 2916.6,
+        "ram_available_mean_mb": 3026.6,
+        "gpu_util_mean": 50.7,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2773.6,
+        "vram_free_min_mb": 1322.4
+      }
+    },
+    {
+      "task_id": "code_slug",
+      "category": "code",
+      "repeat": 2,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 60523.0,
+      "ttft_ms": 33425.9,
+      "goal_id": "g_c0c904e7d78d4eeca0d2e5173b51d001",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 57186.0,
+      "cloud_calls": 9,
+      "cloud_input_tokens": 11273,
+      "cloud_output_tokens": 4505,
+      "cloud_cached_input_tokens": 6400,
+      "cloud_reasoning_tokens": 2317,
+      "local_calls": 5,
+      "local_input_tokens": 5289,
+      "local_output_tokens": 1104,
+      "tasks_planned": 4,
+      "completed_tasks": 4,
+      "failed_tasks": 0,
+      "worker_attempts": 6,
+      "max_concurrency": 2,
+      "final_answer": "```python\ndef is_even(n):\n    return n % 2 == 0\n\n# 示例\nprint(is_even(4))   # 输出：True，4 是偶数\nprint(is_even(7))   # 输出：False，7 是奇数\nprint(is_even(0))   # 输出：True，0 是偶数\nprint(is_even(-2))  # 输出：True，-2 是偶数\nprint(is_even(-3))  # 输出：False，-3 是奇数\n\n# 断言测试\nassert is_even(-2) is True   # 负数偶数\nassert is_even(0) is True    # 0 是偶数\nassert is_even(1) is False   # 奇数\nassert is_even(21) is False  # 另一个奇数\nassert is_even(35) is False  # 另一个奇数\nassert is_even(-1) is False  # 负数奇数\nassert is_even(0.0) is True  # 边界情况：浮点数偶数\nassert is_even(-0.0) is True # 边界情况：负浮点数偶数\nassert is_even(2) is True    # 正数偶数\n```",
+      "resources": {
+        "samples": 240,
+        "cpu_percent_mean": 15.1,
+        "cpu_percent_max": 48.4,
+        "ram_available_min_mb": 2863.5,
+        "ram_available_mean_mb": 2926.7,
+        "gpu_util_mean": 51.1,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2773.6,
+        "vram_free_min_mb": 1322.4
+      }
+    },
+    {
+      "task_id": "code_slug",
+      "category": "code",
+      "repeat": 3,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 26270.7,
+      "ttft_ms": 26124.8,
+      "goal_id": "g_ea7490e3733c4907bcd05cb6f9a6a2cf",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 23082.9,
+      "cloud_calls": 2,
+      "cloud_input_tokens": 2757,
+      "cloud_output_tokens": 2197,
+      "cloud_cached_input_tokens": 2176,
+      "cloud_reasoning_tokens": 1795,
+      "local_calls": 1,
+      "local_input_tokens": 883,
+      "local_output_tokens": 190,
+      "tasks_planned": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0,
+      "worker_attempts": 1,
+      "max_concurrency": 1,
+      "final_answer": "```python\ndef is_even(n):\n    if n % 2 == 0:\n        return True\n    else:\n        return False\n\n# Example usage\nprint(is_even(0))  # Output: True\nprint(is_even(2))   # Output: True\nprint(is_even(-4)) # Output: True\n\n# Assertions\nassert is_even(0) == True\nassert is_even(2) == True\nassert is_even(-4) == True\n\n# Odd number examples\nassert is_even(1) == False\nassert is_even(3) == False\nassert is_even(5) == False\n```",
+      "resources": {
+        "samples": 104,
+        "cpu_percent_mean": 12.7,
+        "cpu_percent_max": 51.3,
+        "ram_available_min_mb": 2944.7,
+        "ram_available_mean_mb": 2970.3,
+        "gpu_util_mean": 32.4,
+        "gpu_util_max": 98.0,
+        "vram_used_max_mb": 2766.5,
+        "vram_free_min_mb": 1329.5
+      }
+    },
+    {
+      "task_id": "multi_energy_plan",
+      "category": "multi_step",
+      "repeat": 1,
+      "cold_warm": "cold",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 113027.3,
+      "ttft_ms": 24467.4,
+      "goal_id": "g_3e9fd321e05a4a54acf1ee42c29e8167",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 109640.5,
+      "cloud_calls": 12,
+      "cloud_input_tokens": 22453,
+      "cloud_output_tokens": 10378,
+      "cloud_cached_input_tokens": 8448,
+      "cloud_reasoning_tokens": 808,
+      "local_calls": 3,
+      "local_input_tokens": 4988,
+      "local_output_tokens": 2345,
+      "tasks_planned": 5,
+      "completed_tasks": 5,
+      "failed_tasks": 0,
+      "worker_attempts": 6,
+      "max_concurrency": 3,
+      "final_answer": "# 社区小型节能改造方案\n\n## 一、方案概述\n\n本方案面向社区内普通家庭，帮助住户在 7 天内完成一轮低门槛、低成本的小型节电改造。方案由四个部分组成：家庭节电三项主要措施、7 天执行清单、节能效果验证方法与注意事项，以及明确假设条件。\n\n方案默认家庭无需专业电路改造，优先采用更换 LED 灯、使用智能插座和改善待机功耗等便于自主实施的手段。成本、节省与验证口径均以第五部分假设条件为统一基础。\n\n\n## 二、家庭节电三项主要措施及成本与节省\n\n以下三项措施适合社区普通家庭，实施难度低，易于操作和维护。实际节省金额会受家庭用电习惯、设备型号和当地电价影响。\n\n### 措施一：更换 LED 灯泡\n\n- **内容**：将常用的白炽灯、荧光灯更换为同亮度的 LED 灯泡，优先更换使用时间最长的灯具。\n- **实施成本**：普通家庭一次性更换 LED 灯泡的成本约为 50—200 元，取决于灯泡种类、品牌和更换数量。\n- **预计节省**：LED 灯泡比普通白炽灯节能 80% 以上，每月电费节省约 10—50 元。按 0.60 元/kWh 估算，折合每月节省约 17—83 kWh。\n\n\n### 措施二：使用智能插座/定时器\n\n- **内容**：在电视、机顶盒、饮水机、路由器等长期待机设备上安装智能插座或定时器，设置夜间、离家时段自动断电。\n- **实施成本**：智能插座价格从几十元到几百元不等，取决于功能、品牌和安装数量。\n- **预计节省**：通过远程控制和定时断电减少不必要的待机用电，每月电费节省约 5—20 元。按 0.60 元/kWh 估算，折合每月节省约 8—33 kWh。\n- **注意**：智能插座不得用于超过其额定功率的电器；冰箱、医疗设备等不宜频繁断电的设备应谨慎设置或避免设置定时断电。\n\n\n### 措施三：改善待机功耗\n\n- **内容**：拔掉不用的充电器、电源适配器，移除长期不用的待机设备，必要时更换支持待机功率控制的老式电源适配器。\n- **实施成本**：成本相对较低，一般只需额外购买少量待机功率控制装置或替换老式高待机功耗电器。\n- **预计节省**：通过减少待机功耗，可减少 30%—50% 的待机耗电，每年节省电费约 30—150 元。按 0.60 元/kWh 估算，折合每年节省约 50—250 kWh。\n\n\n## 三、7 天执行清单\n\n### 执行前提\n\n1. 适用对象为普通城市/城镇家庭，具备基本用电设备，如照明、空调/取暖、冰箱、洗衣机、热水器等。\n2. 按“先测量、再采购、再安装、再调整行为、最后复盘”的顺序执行。\n3. 不要求一次更换全部设备，优先处理低成本和见效快的措施。\n4. 不包含专业电路改造；涉及插座、开关、线路的操作须由持证电工完成。\n5. 每天行动量建议控制在 30—60 分钟，避免任务过重导致中断。若某天未完成，顺延到次日并记录原因，但不应跳过第 1 天基线记录和第 7 天最终复盘。\n\n### 第 1 天：建立用电基线\n\n- 记录当前电表读数，并记录家中主要电器的额定功率，包括空调/取暖、热水器、冰箱、洗衣机、照明。\n- 用手机或纸笔记录未来 24 小时内各主要电器的使用时段和时长，作为后续对比基线。\n- 标出最容易浪费电的 2—3 个场景，如待机、长明灯、空调低温运行。\n- **产出**：一张“家庭用电基线与问题清单”。\n\n### 第 2 天：确定措施与采购清单\n\n- 根据第 1 天记录，选定优先措施：更换 LED 灯、安装智能插座/定时器、调整空调与热水器使用习惯。\n- 列出采购清单：LED 灯泡、带定时或计量功能的智能插座、必要的门窗密封条。\n- 核对灯具接口、插座规格和电器功率，避免买错或超负荷使用。\n- **产出**：采购清单与预算表。\n\n### 第 3 天：完成采购与到货检查\n\n- 按清单采购 LED 灯、智能插座/定时器、密封条等低风险物品。\n- 到货后检查产品合格证、额定功率和接口匹配情况。\n- 将电器按“长期待机”“定时使用”“高耗能”分类，确定哪些接入智能插座，哪些只需行为调整。\n- **产出**：到货验收记录与安装计划。\n\n### 第 4 天：安装低风险节能设备\n\n- 将使用时间最长的 3—5 盏白炽灯/荧光灯更换为同亮度 LED 灯。\n- 在电视、机顶盒、饮水机、路由器等长期待机设备上安装智能插座或定时器，设置夜间、离家时段断电。\n- 检查门窗密封条，先处理明显漏风的门窗缝隙。\n- 涉及固定线路、开关或大功率电器的安装，预约持证电工处理，不自行拆改。灯具更换若需拆装固定线路，也应由持证电工操作。\n- **产出**：安装完成清单与未完成事项。\n\n### 第 5 天：调整高耗能电器使用行为\n\n- 将空调/取暖温度调整到合理区间：夏季制冷建议不低于 26℃，冬季制热不高于 20℃，可按当地习惯微调，并设置定时关闭。\n- 热水器改为按需加热或定时加热，避免全天保温；洗衣机集中洗涤并选择节能模式。\n- 冰箱检查密封条和摆放位置，减少频繁开门，热食冷却后再放入。\n- 全家统一“随手关灯、拔掉不用的充电器、离开房间关空调”的规则。\n- **产出**：家庭节电行为规则一张纸，贴在冰箱或门口。\n\n### 第 6 天：检查与微调\n\n- 逐项检查第 4—5 天措施是否真正执行，记录未执行原因，如老人不习惯、插座位置不便。\n- 对智能插座定时设置进行微调，避免影响冰箱、路由器等不应频繁断电的设备。\n- 补购或补装遗漏的小件，处理明显待机浪费。\n- 记录当日电表读数，与第 1 天基线对比。\n- **产出**：问题整改清单与第 6 天读数。\n\n### 第 7 天：复盘与固化\n\n- 记录第 7 天电表读数，计算 7 天总用电量与日均用电量，与基线对比。\n- 召开 10—15 分钟家庭复盘，确认哪些措施有效、哪些需要继续调整。\n- 把有效做法写入家庭日常规则，设置每月一次的电表读数提醒。\n- **产出**：一页《家庭节电执行记录》，包括措施、成本、执行人和下次检查日期。\n\n\n## 四、节能效果验证方法与注意事项\n\n### 验证基本原则\n\n1. **先测基线，再改造**：实施措施前，记录至少一个完整计费周期的用电数据作为基线。\n2. **尽量控制变量**：比较期间保持家庭成员数、季节、主要用电设备、空调/取暖设定温度等条件基本一致；如条件无法一致，须在记录中注明并保守解读。\n3. **留档可复核**：所有账单、仪表读数、计时记录均保留截图或纸质件，便于家庭自查和社区复核。\n\n### 验证方法 A：电费账单对比法\n\n**适用场景**：验证家庭整体改造效果，零额外成本，只需保留账单。\n\n**操作步骤**：\n\n1. 改造前，连续记录 2—3 个计费周期的电费账单，读取每期“用电量（kWh）”，不要只看金额。\n2. 改造完成后，再记录 2—3 个计费周期的用电量。\n3. 计算平均每期用电量变化：\n   - 节省电量 = 改造前平均用电量 − 改造后平均用电量\n   - 节省比例 = 节省电量 ÷ 改造前平均用电量 × 100%\n4. 若账单为分时或阶梯电价，另行计算节省金额；若电价在期间调整，须用同一电价口径折算后再比较。\n\n**判定标准**：改造后平均用电量下降，且下降幅度超过季节性波动预期，可初步认定有效；若下降不明显，建议结合方法 B 排查具体设备。\n\n**局限**：无法区分具体哪项措施起作用；季节变化影响大，不建议用不同季节的数据直接比较。\n\n### 验证方法 B：功率计实测法\n\n**适用场景**：验证更换灯具、安装智能插座、调整空调温度等单项措施。\n\n**操作步骤**：\n\n1. 准备一台家用功率计，将目标电器插入功率计，再接入墙面插座。\n2. 改造前，记录该电器在典型使用时段的功率（W）与累计用电量（kWh），连续记录 3—7 天。\n3. 改造后按同样的使用时长与时段重复测量。\n4. 计算单台设备节电量 =（改造前日均 kWh − 改造后日均 kWh）× 年使用天数，并与实施成本比较，得出回收期。\n\n**判定标准**：同一使用时长下，改造后日均用电量应有可观测下降；若差异在家用功率计误差范围内，一般误差约 ±1%—3%，视为无可测差异。\n\n### 验证方法 C：智能电表/分项计量读数法（若有条件）\n\n每日固定时间读取智能电表日用电量，或在主要回路加装分项计量模块，形成“日用电量—日平均气温”对照表，用相近气温日的用电量对比改造前后。\n\n### 注意事项\n\n1. **控制比较条件**：账单对比必须考虑季节与气温，不能用夏季和冬季数据直接得出节能结论，建议使用相近月份或同期同比数据。\n2. **基线数据要完整**：改造前至少保留 2—3 期完整账单；若改造前数据缺失，只能做改造后估计，不能声称已“验证”节能效果。\n3. **电价与计费规则变化**：阶梯电价、峰谷电价、电价调整会改变金额，比较时应统一用电量口径，必要时同时列出 kWh 与金额两种结果。\n4. **测量设备与接线安全**：使用功率计前确认额定功率与电流不超过上限；大功率电器如空调、电热水器不宜长时间接入小型功率计；涉及回路改造须由持证电工操作。\n5. **行为改变会混入结果**：家庭成员改变用电习惯会与技术改造效果叠加，报告中应说明“含行为因素”，必要时分开估计。\n6. **关注回弹效应与测量误差**：节能后部分家庭可能增加使用时长，导致实际节省低于预期；单次短时测量不足以代表长期效果，应记录测量时长与误差范围。\n7. **保存记录与隐私**：账单、设备照片应妥善保存；如需在社区共享，应遮盖姓名、地址、账号等个人信息。\n\n\n## 五、假设条件\n\n本方案面向社区内典型居民家庭设计。以下假设条件用于界定适用范围、成本与节省测算口径以及效果验证前提。若实际家庭情况与假设明显不符，应相应调整措施组合与预期收益。\n\n### 1. 家庭类型与人口\n\n- 目标家庭为城市或城镇普通商品房住宅中的常住户，建筑面积约 80—120 平方米。\n- 以自有住房或长期租赁住房为主，具备自主更换灯具、插座等基础改造条件。\n- 户均常住人口 3 人，如两位成年人和一名儿童。\n- 工作日白天多数时间无人在家，晚间用电负荷相对集中。\n- 家庭已接入稳定市电，基础电路符合安全规范，不存在需要先行整改的重大线路隐患。\n\n### 2. 年度用电量与用电结构基线\n\n- 改造前家庭年用电量假设为 4,000 kWh/年，约 333 kWh/月，处于社区普通家庭中等水平。\n- 年用电量中，照明、待机/插座负荷以及空调或电热水器等主要耗电设备合计占比不低于 50%。\n- 若家庭实际年用电量偏离基线超过 ±50%，节省金额需按实际电量重新折算。\n\n### 3. 电价水平与费用口径\n\n- 按综合到户电价 0.60 元/kWh 估算。本方案所有“预计节省”金额均按该电价折算。\n- 成本与收益按改造投入的一次性支出和年度节省费用比较，不考虑补贴、贷款利息和电价未来大幅波动。\n- 如当地有节能补贴，可在实际执行时另行抵扣。\n\n### 4. 实施范围与责任边界\n\n- 实施范围限定为单户住宅内部的照明、插座待机负荷及主要家电使用习惯。\n- 不包含公共区域照明、电梯、集中供暖或小区配电设施改造。\n- 方案由住户自主实施，社区可提供宣传、培训与记录表支持，但不假设物业或第三方免费施工。\n- 涉及空调移机、线路改造等需专业人员的项目，成本按市场价另行计入。\n\n### 5. 气候与季节前提\n\n- 所在地区为夏热冬冷或温和气候带，全年有明确的制冷和/或制热需求。\n- 不存在极端长期高寒或高温工况。\n- 7 天执行清单安排在过渡季节或空调使用强度中等的月份，以减少天气波动对验证结果的干扰。\n- 若在极端高温或低温周执行，应标注为不可直接横向比较。\n\n### 6. 计量与行为前提\n\n- 效果验证以电表读数或供电公司账单中的分户电量数据为主要依据。\n- 假设家庭在 7 天执行期内能够基本保持日常作息和人口数量稳定，成员配合执行清单。\n- 如期间出现长时间外出、访客增多或新增大功率电器，应作为异常因素记录并在比较时剔除或说明。\n- 本方案的节省估算为基于典型工况的估算值，不是对所有家庭的保证值；实际效果受电器型号、使用习惯、气候和电价差异影响。\n\n\n## 六、报告整合说明\n\n本报告已合并家庭节电三项主要措施、7 天执行清单、节能效果验证方法与注意事项、假设条件四个部分。其中：\n\n- 成本与节省金额统一按 0.60 元/kWh 和 4,000 kWh/年基线解释。\n- 涉及固定线路、开关、插座的专业电工要求，已在执行清单第 4 天中统一表述，避免与其他部分冲突。\n- 三种验证方法均基于同一套假设条件，实际应用时家庭应优先核对本户人数、年用电量和当地电价。\n\n## 七、附注\n\n- 部分节省金额在工蚁成果中仅给出节省比例或年度节省，本报告已按统一电价换算为每月或每年节省的 kWh 及电费区间，均注明为估算值。\n- 改善待机功耗一项的原成果将“更换老式耗电量大的电器”也纳入实施成本，本报告保留该表述，但强调以低成本的待机控制为主，避免与专业电工和线路改造范围产生歧义。\n- 7 天执行清单中，原成果分别将第 2 天和第 4 天称为“由持证电工完成灯具更换”。本报告调整为默认住户可自行更换普通灯具，仅在涉及固定线路时预约电工，以降低执行门槛；若原成果意为全部灯具均由电工更换，应以最终的 T2 成果为执行依据，本整合未隐瞒该差异。",
+      "resources": {
+        "samples": 448,
+        "cpu_percent_mean": 16.8,
+        "cpu_percent_max": 54.2,
+        "ram_available_min_mb": 2898.8,
+        "ram_available_mean_mb": 3007.9,
+        "gpu_util_mean": 61.2,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2764.5,
+        "vram_free_min_mb": 1331.5
+      }
+    },
+    {
+      "task_id": "multi_energy_plan",
+      "category": "multi_step",
+      "repeat": 2,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": false,
+      "returncode": 1,
+      "error": "能插座等）、实施成本（单价×数量与合计）、预计年节电量与折合电费节省，并注明测算口径；③“7 天执行清单”一节，按第 1–7 天逐日列出具体动作、所需材料与完成标志；④“节能效果验证方法”一节，说明改造前后对比电表读数、连续 7 天记录、按天均耗对比等可操作步骤与解读口径；⑤“注意事项”一节，至少 2 条（如安全用电、施工资质、避免过度改造、数据受天气与人数波动影响等）；⑥结尾给出小结与局限。全文保持统一标题层级、单位与表格格式。\r\n目标失败：请完成一份面向社区的小型节能改造方案，按以下步骤交付： 1. 列出家庭节电的三个主要措施，并说明每项的实施成本与预计节省； 2. 给出一个 7 天执行清单...\r\n目标 ID：g_0aedb2fa1c0948e1a71a44b1d923a973\r\n任务：3/4 完成，1 失败\r\n原因：任务「T4 / 合并生成完整节能改造方案报告」失败：当前工件只是一个标题占位，未整合 T1/T2/T3 的任何内容，六个验收标准全部未满足。请按以下结构重写并输出 markdown：①开头设“假设条件”一节，明确家庭类型（如城市三居室家庭）、住房面积、年/月用电基线（kWh）、当地电价（元/kWh）、电器清单与价格依据；②“三个主要节电措施”一节，每项给出做法（含替换 LED 灯、空调温度设定与定期清洗滤网、待机能耗断电或智能插座等）、实施成本（单价×数量与合计）、预计年节电量与折合电费节省，并注明测算口径；③“7 天执行清单”一节，按第 1–7 天逐日列出具体动作、所需材料与完成标志；④“节能效果验证方法”一节，说明改造前后对比电表读数、连续 7 天记录、按天均耗对比等可操作步骤与解读口径；⑤“注意事项”一节，至少 2 条（如安全用电、施工资质、避免过度改造、数据受天气与人数波动影响等）；⑥结尾给出小结与局限。全文保持统一标题层级、单位与表格格式。\r\n",
+      "wall_ms": 156265.9,
+      "ttft_ms": 28976.2,
+      "goal_id": "g_0aedb2fa1c0948e1a71a44b1d923a973",
+      "status": "failed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 153135.1,
+      "cloud_calls": 8,
+      "cloud_input_tokens": 14504,
+      "cloud_output_tokens": 6148,
+      "cloud_cached_input_tokens": 6784,
+      "cloud_reasoning_tokens": 668,
+      "local_calls": 5,
+      "local_input_tokens": 10311,
+      "local_output_tokens": 4613,
+      "tasks_planned": 4,
+      "completed_tasks": 3,
+      "failed_tasks": 1,
+      "worker_attempts": 6,
+      "max_concurrency": 2,
+      "final_answer": null,
+      "resources": {
+        "samples": 620,
+        "cpu_percent_mean": 18.6,
+        "cpu_percent_max": 56.2,
+        "ram_available_min_mb": 2483.0,
+        "ram_available_mean_mb": 2685.7,
+        "gpu_util_mean": 79.9,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2778.4,
+        "vram_free_min_mb": 1317.6
+      }
+    },
+    {
+      "task_id": "multi_energy_plan",
+      "category": "multi_step",
+      "repeat": 3,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": false,
+      "returncode": 1,
+      "error": "[QUEUED] 目标已排队\r\n[PLANNING] 蚁后正在规划\r\n[RUNNING] 工蚁开始执行\r\n[REVIEWING] 蚁后正在审核：整理家庭节电三个主要措施及成本节省\r\n[REVIEWING] 蚁后正在审核：说明验证节能效果方法及注意事项\r\n[RUNNING] 验收未通过，继续修订或重试\r\n[REVIEWING] 蚁后正在审核：整理家庭节电三个主要措施及成本节省\r\n[RUNNING] 验收未通过，继续修订或重试\r\n[FAILED] 任务「T1 / 整理家庭节电三个主要措施及成本节省」失败：请补充每项措施的成本区间或估算依据（如设备单价、安装费来源），并补充预计节省的计算假设，例如家庭月电费基准金额和节省百分比对应的金额估算；同时将“节能家电”措施写明具体更换对象与更合理的费用范围。\r\n目标失败：请完成一份面向社区的小型节能改造方案，按以下步骤交付： 1. 列出家庭节电的三个主要措施，并说明每项的实施成本与预计节省； 2. 给出一个 7 天执行清单...\r\n目标 ID：g_83cfe352cac84da3a20b0e7b031fea09\r\n任务：1/4 完成，1 失败\r\n原因：任务「T1 / 整理家庭节电三个主要措施及成本节省」失败：请补充每项措施的成本区间或估算依据（如设备单价、安装费来源），并补充预计节省的计算假设，例如家庭月电费基准金额和节省百分比对应的金额估算；同时将“节能家电”措施写明具体更换对象与更合理的费用范围。\r\n",
+      "wall_ms": 130313.2,
+      "ttft_ms": 35167.5,
+      "goal_id": "g_83cfe352cac84da3a20b0e7b031fea09",
+      "status": "failed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 127071.4,
+      "cloud_calls": 5,
+      "cloud_input_tokens": 8630,
+      "cloud_output_tokens": 6084,
+      "cloud_cached_input_tokens": 4352,
+      "cloud_reasoning_tokens": 1678,
+      "local_calls": 3,
+      "local_input_tokens": 3483,
+      "local_output_tokens": 5209,
+      "tasks_planned": 4,
+      "completed_tasks": 1,
+      "failed_tasks": 1,
+      "worker_attempts": 4,
+      "max_concurrency": 2,
+      "final_answer": null,
+      "resources": {
+        "samples": 517,
+        "cpu_percent_mean": 19.3,
+        "cpu_percent_max": 54.0,
+        "ram_available_min_mb": 2628.2,
+        "ram_available_mean_mb": 2749.5,
+        "gpu_util_mean": 78.2,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2787.5,
+        "vram_free_min_mb": 1308.5
+      }
+    },
+    {
+      "task_id": "long_context",
+      "category": "long_context",
+      "repeat": 1,
+      "cold_warm": "cold",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 44906.9,
+      "ttft_ms": 19402.1,
+      "goal_id": "g_c0a371d51a7f47e1974577bada091193",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 41389.2,
+      "cloud_calls": 7,
+      "cloud_input_tokens": 17074,
+      "cloud_output_tokens": 3039,
+      "cloud_cached_input_tokens": 8576,
+      "cloud_reasoning_tokens": 1209,
+      "local_calls": 3,
+      "local_input_tokens": 7076,
+      "local_output_tokens": 460,
+      "tasks_planned": 3,
+      "completed_tasks": 3,
+      "failed_tasks": 0,
+      "worker_attempts": 4,
+      "max_concurrency": 2,
+      "final_answer": "# 项目状态输出\n\n## 1. Alpha、Beta、Gamma 项目负责人与最新状态\n\n| 项目 | 负责人 | 最新状态 |\n|------|--------|----------|\n| Alpha | Maya Chen | Amber — delayed by two weeks against the original customer communication date |\n| Beta | Luis Ortega | Green — on track for the planned March 18, 2027 release |\n| Gamma | Priya Nair | Red — at risk of missing the planned April 30, 2027 production cutover |\n\n## 2. Alpha 项目延期的两个直接原因\n\n1. 外部身份提供商延迟交付 SSO 签名证书，实际于 2027 年 3 月 20 日交付，原定交付日为 2027 年 3 月 6 日。\n2. API schema 变更后两个集成测试失败，需对 account 和 roles 端点进行一轮回归测试。\n\n说明：材料明确人员配置不是原因，供应商发票争议与交付日期无关，安全审查已完成，数据库迁移已结束，均不属于直接原因。\n\n## 3. 总体风险摘要\n\nAlpha 延期，Gamma 红色风险且依赖 Alpha 身份映射，Beta 绿色推进且无共享依赖。",
+      "resources": {
+        "samples": 178,
+        "cpu_percent_mean": 18.3,
+        "cpu_percent_max": 51.0,
+        "ram_available_min_mb": 2838.6,
+        "ram_available_mean_mb": 3355.3,
+        "gpu_util_mean": 50.0,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2775.8,
+        "vram_free_min_mb": 1320.2
+      }
+    },
+    {
+      "task_id": "long_context",
+      "category": "long_context",
+      "repeat": 2,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 54810.8,
+      "ttft_ms": 48079.5,
+      "goal_id": "g_b5b55d1c32684ac79f86b09fbb102aef",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 51553.3,
+      "cloud_calls": 7,
+      "cloud_input_tokens": 17038,
+      "cloud_output_tokens": 6039,
+      "cloud_cached_input_tokens": 12160,
+      "cloud_reasoning_tokens": 4283,
+      "local_calls": 1,
+      "local_input_tokens": 2187,
+      "local_output_tokens": 158,
+      "tasks_planned": 3,
+      "completed_tasks": 3,
+      "failed_tasks": 0,
+      "worker_attempts": 3,
+      "max_concurrency": 3,
+      "final_answer": "## 1. Alpha、Beta、Gamma 负责人与最新状态\n\n- **Alpha（Customer Portal Refresh）**\n  - Accountable owner：Maya Chen\n  - Latest status：Amber — delayed by two weeks against the original customer communication date. The revised target date is April 9, 2027.\n\n- **Beta（Warehouse Inventory Sync）**\n  - Accountable owner：Luis Ortega\n  - Latest status：Green — on track for the planned March 18, 2027 release.\n\n- **Gamma（Finance Data Migration）**\n  - Accountable owner：Priya Nair\n  - Latest status：Red — at risk of missing the planned April 30, 2027 production cutover.\n\n## 2. Alpha 项目延期的两个直接原因\n\n1. The external identity provider delivered the SSO signing certificate late, on March 20 rather than March 6。\n2. Two integration tests failed after an API schema change, requiring a regression pass across the account and roles endpoints。\n\n## 3. 总体风险摘要\n\nBeta 为 Green，按计划推进；Alpha 为 Amber，测试延期；Gamma 为 Red，存在错过上线日期的风险。Alpha 与 Gamma 共享身份映射依赖：Gamma 需等 Alpha 完成修订测试才能冻结映射规范。整体风险集中在 Alpha-Gamma 共享依赖链。",
+      "resources": {
+        "samples": 217,
+        "cpu_percent_mean": 12.2,
+        "cpu_percent_max": 44.4,
+        "ram_available_min_mb": 3293.6,
+        "ram_available_mean_mb": 3300.5,
+        "gpu_util_mean": 21.2,
+        "gpu_util_max": 99.0,
+        "vram_used_max_mb": 2777.8,
+        "vram_free_min_mb": 1318.2
+      }
+    },
+    {
+      "task_id": "long_context",
+      "category": "long_context",
+      "repeat": 3,
+      "cold_warm": "warm",
+      "mode": null,
+      "ok": true,
+      "returncode": 0,
+      "error": null,
+      "wall_ms": 52245.0,
+      "ttft_ms": 26635.9,
+      "goal_id": "g_00043f466cef45c193f5f320da13c3ec",
+      "status": "completed",
+      "execution_mode": null,
+      "api_call_budget": null,
+      "api_calls_used": 0,
+      "goal_ms": 48993.6,
+      "cloud_calls": 7,
+      "cloud_input_tokens": 16996,
+      "cloud_output_tokens": 4503,
+      "cloud_cached_input_tokens": 14208,
+      "cloud_reasoning_tokens": 2227,
+      "local_calls": 3,
+      "local_input_tokens": 7725,
+      "local_output_tokens": 627,
+      "tasks_planned": 3,
+      "completed_tasks": 3,
+      "failed_tasks": 0,
+      "worker_attempts": 4,
+      "max_concurrency": 2,
+      "final_answer": "# 项目状态汇报\n\n## 1. Alpha、Beta、Gamma 项目负责人与最新状态\n\n| 项目 | 负责人 | 最新状态 |\n|------|--------|----------|\n| Alpha — Customer Portal Refresh | Maya Chen | Amber — delayed（延期） |\n| Beta — Warehouse Inventory Sync | Luis Ortega | Green — on track（正常） |\n| Gamma — Finance Data Migration | Priya Nair | Red — at risk（有风险） |\n\n- **Alpha**：最新状态 Amber，延期两周，原定 2027 年 3 月 26 日完成客户验收测试，修订目标为 2027 年 4 月 9 日。\n- **Beta**：最新状态 Green，按计划于 2027 年 3 月 18 日发布，无客户交付延迟。\n- **Gamma**：最新状态 Red，计划于 2027 年 4 月 30 日生产切换，存在延期风险。\n\n## 2. Alpha 项目延期的两个直接原因\n\n1. **外部身份提供者迟到交付 SSO 签名证书**：实际交付日期为 3 月 20 日，原定交付日期为 3 月 6 日。\n2. **API schema 变更导致两个集成测试失败**：需要在 account 与 roles 端点范围内进行一轮回归测试。\n\n## 3. 总体风险摘要\n\nAlpha 延期但可控；Beta 正常无风险；Gamma 客户标识重复未解决，生产切换有风险且依赖 Alpha。主要风险集中在 Gamma 重复标识问题。\n\n---\n\n**说明**：以上内容仅整合自已验收成果，未补充新材料。已验收成果中的任务 T1 曾出现“延期两个月”与材料中“延期两周”的差异，因项目状态材料（固定参考副本）明确 Alpha 延期两周，本文以材料原文为准。",
+      "resources": {
+        "samples": 207,
+        "cpu_percent_mean": 14.8,
+        "cpu_percent_max": 55.3,
+        "ram_available_min_mb": 3281.8,
+        "ram_available_mean_mb": 3290.0,
+        "gpu_util_mean": 42.5,
+        "gpu_util_max": 100.0,
+        "vram_used_max_mb": 2777.8,
+        "vram_free_min_mb": 1318.2
+      }
+    }
+  ],
+  "finished_at": "2026-12-27T08:55:08.490581+08:00",
+  "summary": {
+    "overall": {
+      "wall_ms": {
+        "n": 15,
+        "mean": 54073.033,
+        "median": 37868.7,
+        "p95": 138099.01
+      },
+      "ttft_ms": {
+        "n": 15,
+        "mean": 27563.673,
+        "median": 26124.8,
+        "p95": 40708.08
+      },
+      "cloud_calls": {
+        "n": 15,
+        "mean": 5.133,
+        "median": 4.0,
+        "p95": 9.9
+      },
+      "cloud_input_tokens": {
+        "n": 15,
+        "mean": 9160.133,
+        "median": 5474.0,
+        "p95": 18687.7
+      },
+      "cloud_output_tokens": {
+        "n": 15,
+        "mean": 3604.933,
+        "median": 2358.0,
+        "p95": 7417.0
+      },
+      "cloud_tokens": {
+        "n": 15,
+        "mean": 12765.067,
+        "median": 7832.0,
+        "p95": 26003.2
+      },
+      "local_calls": {
+        "n": 15,
+        "mean": 2.467,
+        "median": 3.0,
+        "p95": 5.0
+      },
+      "tasks_planned": {
+        "n": 15,
+        "mean": 2.267,
+        "median": 1.0,
+        "p95": 4.3
+      },
+      "worker_attempts": {
+        "n": 15,
+        "mean": 3.133,
+        "median": 3.0,
+        "p95": 6.0
+      },
+      "max_concurrency": {
+        "n": 15,
+        "mean": 1.6,
+        "median": 1.0,
+        "p95": 3.0
+      },
+      "completion_rate": 0.8667
+    },
+    "qa": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 21640.3,
+        "median": 22714.2,
+        "p95": 23195.88
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 21401.833,
+        "median": 22497.9,
+        "p95": 22940.7
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 3.333,
+        "median": 3.0,
+        "p95": 3.9
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 3973.0,
+        "median": 3604.0,
+        "p95": 4619.2
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 1391.333,
+        "median": 1389.0,
+        "p95": 1522.2
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 5364.333,
+        "median": 5120.0,
+        "p95": 6020.9
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 2.0,
+        "p95": 2.9
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 2.0,
+        "p95": 2.9
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "completion_rate": 1.0
+    },
+    "text": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 23314.367,
+        "median": 24733.1,
+        "p95": 26339.42
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 23140.467,
+        "median": 24604.4,
+        "p95": 26190.74
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 3094.667,
+        "median": 3091.0,
+        "p95": 3139.6
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 1549.667,
+        "median": 1655.0,
+        "p95": 1808.9
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 4644.333,
+        "median": 4800.0,
+        "p95": 4905.3
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "completion_rate": 1.0
+    },
+    "code": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 41554.133,
+        "median": 37868.7,
+        "p95": 58257.57
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 32366.533,
+        "median": 33425.9,
+        "p95": 37136.6
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 5.0,
+        "median": 4.0,
+        "p95": 8.5
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 6501.333,
+        "median": 5474.0,
+        "p95": 10693.1
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 3020.0,
+        "median": 2358.0,
+        "p95": 4290.3
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 9521.333,
+        "median": 7832.0,
+        "p95": 14983.4
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 3.0,
+        "median": 3.0,
+        "p95": 4.8
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 2.0,
+        "median": 1.0,
+        "p95": 3.7
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 3.333,
+        "median": 3.0,
+        "p95": 5.7
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 1.333,
+        "median": 1.0,
+        "p95": 1.9
+      },
+      "completion_rate": 1.0
+    },
+    "multi_step": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 133202.133,
+        "median": 130313.2,
+        "p95": 153670.63
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 29537.033,
+        "median": 28976.2,
+        "p95": 34548.37
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 8.333,
+        "median": 8.0,
+        "p95": 11.6
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 15195.667,
+        "median": 14504.0,
+        "p95": 21658.1
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 7536.667,
+        "median": 6148.0,
+        "p95": 9955.0
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 22732.333,
+        "median": 20652.0,
+        "p95": 31613.1
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 3.667,
+        "median": 3.0,
+        "p95": 4.8
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 4.333,
+        "median": 4.0,
+        "p95": 4.9
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 5.333,
+        "median": 6.0,
+        "p95": 6.0
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 2.0,
+        "p95": 2.9
+      },
+      "completion_rate": 0.3333
+    },
+    "long_context": {
+      "wall_ms": {
+        "n": 3,
+        "mean": 50654.233,
+        "median": 52245.0,
+        "p95": 54554.22
+      },
+      "ttft_ms": {
+        "n": 3,
+        "mean": 31372.5,
+        "median": 26635.9,
+        "p95": 45935.14
+      },
+      "cloud_calls": {
+        "n": 3,
+        "mean": 7.0,
+        "median": 7.0,
+        "p95": 7.0
+      },
+      "cloud_input_tokens": {
+        "n": 3,
+        "mean": 17036.0,
+        "median": 17038.0,
+        "p95": 17070.4
+      },
+      "cloud_output_tokens": {
+        "n": 3,
+        "mean": 4527.0,
+        "median": 4503.0,
+        "p95": 5885.4
+      },
+      "cloud_tokens": {
+        "n": 3,
+        "mean": 21563.0,
+        "median": 21499.0,
+        "p95": 22919.2
+      },
+      "local_calls": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 3.0,
+        "p95": 3.0
+      },
+      "tasks_planned": {
+        "n": 3,
+        "mean": 3.0,
+        "median": 3.0,
+        "p95": 3.0
+      },
+      "worker_attempts": {
+        "n": 3,
+        "mean": 3.667,
+        "median": 4.0,
+        "p95": 4.0
+      },
+      "max_concurrency": {
+        "n": 3,
+        "mean": 2.333,
+        "median": 2.0,
+        "p95": 2.9
+      },
+      "completion_rate": 1.0
+    }
+  }
+}

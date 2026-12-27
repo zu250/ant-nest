@@ -26,6 +26,7 @@ from ant_nest.schemas.enums import (
     TASK_TERMINAL_STATUSES,
     ArtifactKind,
     ArtifactStatus,
+    ExecutionMode,
     GoalStatus,
     LLMCallStatus,
     LLMPurpose,

@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 from ant_nest.schemas import Goal, LLMCallRecord, LLMPurpose
+from ant_nest.token_stats import format_token_usage_lines, summarize_token_usage
 
 _DEEPSEEK_PROVIDER = "deepseek"
 _LOCAL_PROVIDER = "ollama"
@@ -98,6 +99,7 @@ def build_performance_report(
 
     deepseek = [record for record in records if record.provider == _DEEPSEEK_PROVIDER]
     deepseek_summary = _summary(deepseek)
+    token_stats = summarize_token_usage(records)
     tasks: dict[str, dict[str, Any]] = {}
     for task_id in sorted({record.task_id for record in records if record.task_id}):
         task_records = [record for record in records if record.task_id == task_id]
@@ -132,7 +134,9 @@ def build_performance_report(
         "cloud_input_tokens": deepseek_summary["input_tokens"],
         "cloud_output_tokens": deepseek_summary["output_tokens"],
         "cloud_cached_input_tokens": deepseek_summary["cached_input_tokens"],
+        "cloud_cache_miss_input_tokens": deepseek_summary["input_tokens"] - deepseek_summary["cached_input_tokens"],
         "cloud_reasoning_tokens": deepseek_summary["reasoning_tokens"],
+        "token_stats": token_stats,
         "local_calls": len(local),
         "local_timing": local_timing,
         "tasks": tasks,
@@ -167,6 +171,7 @@ def format_performance_report(report: dict[str, Any]) -> str:
         )
     local = report["local_timing"]
     tasks = report.get("tasks") or {}
+    token_lines = format_token_usage_lines(report["token_stats"])
     lines += [
         "",
         f"DeepSeek 调用：{report['deepseek_calls']} 次（失败 {report['deepseek_failed_calls']}）；"
@@ -175,6 +180,9 @@ def format_performance_report(report: dict[str, Any]) -> str:
         f"本地模型调用：{report['local_calls']} 次；冷启动 {local['cold_calls']}，"
         f"热态 {local['warm_calls']}，未知 {local['unknown_calls']}；"
         f"加载 {local['load_ms']}ms，prompt {local['prompt_eval_ms']}ms，生成 {local['eval_ms']}ms",
+        "",
+        "按 Provider 分类的 API Token 统计：",
+        *token_lines,
         "",
         "暂未持久化：" + "、".join(report["unavailable"]),
     ]

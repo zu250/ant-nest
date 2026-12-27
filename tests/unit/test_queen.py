@@ -194,7 +194,7 @@ async def test_plan_success_and_request_shape(monkeypatch: pytest.MonkeyPatch) -
     user = request.messages[1].content or ""
     assert "json" in system.lower()
     assert "tasks" in system and "acceptance_criteria" in system
-    assert "word_count" in system and "word_count" in user
+    assert "word_count" not in system and "word_count" in user
     assert "最大任务数：6" in user
     assert "太阳能简报" in user
     assert "至少列出三点优势" in user
@@ -375,6 +375,25 @@ async def test_review_success_and_request_shape(monkeypatch: pytest.MonkeyPatch)
     assert record.task_id == task.id
     assert record.run_id == "run_demo"
     assert record.model == "deepseek-flash"
+
+
+async def test_review_final_checks_merged_deliverable(monkeypatch: pytest.MonkeyPatch) -> None:
+    verdict = {"approved": False, "score": 55, "issues": [{"code": "missing_section", "message": "缺少成本说明"}], "feedback": "请补全成本说明"}
+    queen, provider, ledger = _make_queen(
+        monkeypatch, [_response(json.dumps(verdict, ensure_ascii=False), model="deepseek-flash")]
+    )
+    goal = _goal()
+
+    result = await queen.review_final(goal, "# 最终合并稿\n\n已整理内容")
+
+    assert result.approved is False
+    assert len(provider.requests) == 1
+    request = provider.requests[0]
+    assert request.response_format is ResponseFormat.JSON_OBJECT
+    assert "最终合并稿" in (request.messages[1].content or "")
+    assert "最终交付物审核" in (request.messages[1].content or "")
+    assert ledger.records[0].purpose is LLMPurpose.QUEEN_REVIEW
+    assert ledger.records[0].task_id is None
 
 
 async def test_review_repairs_invalid_structure(monkeypatch: pytest.MonkeyPatch) -> None:

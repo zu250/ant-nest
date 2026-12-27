@@ -104,6 +104,7 @@ class ModelRouter:
         allow_cloud: bool,
         local_busy: int,
         cloud_busy: int,
+        prefer_local_wait: bool = False,
     ) -> ModelRoute | None:
         """Pick a route for one task or return ``None`` when it must wait."""
         settings = self._settings
@@ -142,6 +143,14 @@ class ModelRouter:
         # model is usable or all local slots are occupied.
         if local_route is not None:
             return local_route
+        if (
+            prefer_local_wait
+            and self.has_local_worker
+            and settings.max_local_workers > 0
+        ):
+            # BALANCED/DEEP prefer waiting for a local slot over spending a
+            # scarce cloud API call just because the local worker is busy.
+            return None
         return cloud_route
 
 

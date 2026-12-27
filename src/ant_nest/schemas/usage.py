@@ -71,6 +71,8 @@ class BudgetState(AntModel):
     reserved_usd: Decimal = Field(default=Decimal("0"), ge=0)
     spent_tokens: int = Field(default=0, ge=0)
     reserved_tokens: int = Field(default=0, ge=0)
+    api_call_budget: int = Field(default=0, ge=0)
+    api_calls_used: int = Field(default=0, ge=0)
 
     @property
     def usd_unlimited(self) -> bool:
@@ -113,6 +115,8 @@ class LLMCallRecord(AntModel):
     raw_usage: dict[str, Any] | None = None
 
     request_id: str | None = Field(default=None, max_length=128)
+    # 1 = first provider attempt; >1 = gateway retry attempt.
+    attempt_no: int = Field(default=1, ge=1)
     started_at: Timestamp = Field(default_factory=utc_now)
     finished_at: Timestamp | None = None
     duration_ms: int | None = Field(default=None, ge=0)

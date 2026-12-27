@@ -254,6 +254,8 @@ class LLMGateway:
                             started_at=started_at,
                             finished_at=finished_at,
                             duration_ms=duration_ms,
+                            attempt_no=attempt_index + 1,
+                            stream_emitted=stream_emitted,
                         )
                     )
                     if not self._can_retry(exc, attempt_index) or (
@@ -283,6 +285,7 @@ class LLMGateway:
                         usage=response.usage,
                         raw_usage=response.raw_usage,
                         request_id=response.request_id,
+                        attempt_no=attempt_index + 1,
                         started_at=started_at,
                         finished_at=finished_at,
                         duration_ms=duration_ms,
@@ -321,6 +324,8 @@ class LLMGateway:
         started_at: datetime,
         finished_at: datetime,
         duration_ms: int,
+        attempt_no: int = 1,
+        stream_emitted: bool = False,
     ) -> LLMCallRecord:
         code = getattr(exc, "code", None)
         error_code = (
@@ -342,6 +347,11 @@ class LLMGateway:
             started_at=started_at,
             finished_at=finished_at,
             duration_ms=duration_ms,
+            attempt_no=attempt_no,
+            raw_usage={
+                "usage_unavailable": True,
+                "stream_emitted": stream_emitted,
+            },
         )
 
     async def _write_record(self, record: LLMCallRecord) -> None:

@@ -31,6 +31,7 @@ from ant_nest.context.shared import materialize_shared_artifact
 from ant_nest.core.adaptive import AdaptiveConcurrency
 from ant_nest.core.control import cancel_goal
 from ant_nest.core.fast_path import should_use_direct_fast_path
+from ant_nest.core.local_synthesis import merge_accepted_artifacts
 from ant_nest.core.progress import LiveStatus, ProgressCallback, ProgressEvent
 from ant_nest.errors import (
     AuthenticationError,
@@ -44,11 +45,12 @@ from ant_nest.errors import (
 from ant_nest.logging_setup import get_logger
 from ant_nest.plugins import PluginManager
 from ant_nest.providers.router import ModelRoute, ModelRouter
+from ant_nest.quality_gate import assess_worker_output
 from ant_nest.queen import Queen
 from ant_nest.resources import ResourceGuard
 from ant_nest.schemas import (
-    Artifact, ArtifactKind, ArtifactStatus, Goal, GoalCreate, GoalStatus, MemoryEntry,
-    MemoryKind, MemoryStatus, OutputFormat, PlanDraft, RunStatus, Task, TaskRun,
+    Artifact, ArtifactKind, ArtifactStatus, ExecutionMode, Goal, GoalCreate, GoalStatus, MemoryEntry,
+    MemoryKind, MemoryStatus, OutputFormat, PlanDraft, RunStatus, Task, TaskRun, TaskSpec,
     TaskStatus, ValidationIssue, ValidationRecord, ValidationResult, ValidatorKind,
     utc_now,
 )
@@ -127,6 +129,12 @@ class NestEngine:
                 default_budget_usd=settings.default_budget_usd,
                 default_token_budget=settings.default_token_budget,
                 default_allow_cloud_workers=settings.allow_cloud_workers,
+                default_execution_mode=(
+                    goal_create.execution_mode or settings.execution_mode
+                ),
+                default_api_call_budget=settings.api_call_budget_for_mode(
+                    goal_create.execution_mode or settings.execution_mode
+                ),
             )
             await self._goals.create(goal)
             self._log("goal.created", goal=goal)
@@ -137,13 +145,16 @@ class NestEngine:
         self, goal_id: str, *, add_budget_usd: Decimal = Decimal("0"),
         add_budget_tokens: int = 0, set_budget_usd: Decimal | None = None,
         set_token_budget: int | None = None,
+        add_api_calls: int = 0, set_api_call_budget: int | None = None,
     ) -> RunResult:
-        if add_budget_usd < 0 or add_budget_tokens < 0:
+        if add_budget_usd < 0 or add_budget_tokens < 0 or add_api_calls < 0:
             raise ValueError("追加预算不能为负数")
         if set_budget_usd is not None and set_budget_usd < 0:
             raise ValueError("美元预算不能为负数")
         if set_token_budget is not None and set_token_budget < 0:
             raise ValueError("Token 预算不能为负数")
+        if set_api_call_budget is not None and set_api_call_budget < 0:
+            raise ValueError("API 调用预算不能为负数")
         goal = await self._goals.get(goal_id)
         if goal is None:
             raise NotFoundError(f"目标不存在: {goal_id}")
@@ -162,6 +173,10 @@ class NestEngine:
                 updates["budget_usd"] = set_budget_usd
             if set_token_budget is not None:
                 updates["token_budget"] = set_token_budget
+            if add_api_calls:
+                updates["api_call_budget"] = goal.api_call_budget + add_api_calls
+            if set_api_call_budget is not None:
+                updates["api_call_budget"] = set_api_call_budget
             if updates:
                 updates["updated_at"] = utc_now()
                 goal = await self._goals.save(goal.model_copy(update=updates))
@@ -286,18 +301,27 @@ class NestEngine:
                 })
                 await self._goals.save(latest)
                 self._log("goal.resumed", goal=latest)
-            await self._emit_status(latest, LiveStatus.PLANNING, "蚁后正在规划")
-            self._log("queen.plan.started", goal=latest)
-            try:
-                draft = await self._queen.plan(latest, available_tools=self._available_tool_names())
-            except BudgetExceededError as exc:
-                return await self._result(await self._pause_goal(latest, self._message(exc), stage="规划"))
-            except Exception as exc:  # noqa: BLE001
-                return await self._fail(latest, self._code(exc), f"蚁后规划失败：{self._message(exc)}")
-            check = await self._goals.get(latest.id) or latest
-            if check.cancel_requested or check.status is GoalStatus.CANCELLED:
-                return await self._result(await self._finalize_cancel(check))
-            self._log("queen.plan.completed", goal=latest, extra={"task_count": len(draft.tasks)})
+            if (
+                latest.execution_mode is ExecutionMode.BALANCED
+                and not self._available_tool_names()
+            ):
+                # BALANCED avoids a cloud planner call: one local task carries
+                # the goal, then deterministic Python validation/merge runs.
+                draft = self._balanced_single_plan(latest)
+                self._log("plan.local_single", goal=latest, extra={"task_count": 1})
+            else:
+                await self._emit_status(latest, LiveStatus.PLANNING, "蚁后正在规划")
+                self._log("queen.plan.started", goal=latest)
+                try:
+                    draft = await self._queen.plan(latest, available_tools=self._available_tool_names())
+                except BudgetExceededError as exc:
+                    return await self._result(await self._pause_goal(latest, self._message(exc), stage="规划"))
+                except Exception as exc:  # noqa: BLE001
+                    return await self._fail(latest, self._code(exc), f"蚁后规划失败：{self._message(exc)}")
+                check = await self._goals.get(latest.id) or latest
+                if check.cancel_requested or check.status is GoalStatus.CANCELLED:
+                    return await self._result(await self._finalize_cancel(check))
+                self._log("queen.plan.completed", goal=latest, extra={"task_count": len(draft.tasks)})
             try:
                 latest = await self._persist_plan(latest, draft)
             except Exception as exc:  # noqa: BLE001
@@ -333,7 +357,38 @@ class NestEngine:
             accepted = await self._artifacts.list_by_goal(
                 latest.id, kind=ArtifactKind.TASK_OUTPUT, statuses=[ArtifactStatus.ACCEPTED]
             )
-            if (
+            if latest.execution_mode in {ExecutionMode.BALANCED, ExecutionMode.DEEP}:
+                content = merge_accepted_artifacts(latest, tasks, accepted)
+                self._log(
+                    "synthesis.local_merge", goal=latest,
+                    extra={"task_count": len(accepted)},
+                )
+                review_final = getattr(self._queen, "review_final", None)
+                if (
+                    latest.execution_mode is ExecutionMode.DEEP
+                    and len(accepted) > 1
+                    and callable(review_final)
+                ):
+                    await self._emit_status(
+                        latest, LiveStatus.REVIEWING, "蚁后正在检查最终合并成果"
+                    )
+                    final_check = await review_final(latest, content)
+                    self._log(
+                        "synthesis.final_check", goal=latest,
+                        extra={"approved": final_check.approved, "score": final_check.score},
+                    )
+                    if not final_check.approved:
+                        await self._emit_status(
+                            latest, LiveStatus.RUNNING, "合并成果存在关键问题，蚁后正在修复"
+                        )
+                        delta = self._delta_callback(latest)
+                        if delta is None:
+                            content = await self._queen.synthesize(latest, tasks, accepted)
+                        else:
+                            content = await self._queen.synthesize(
+                                latest, tasks, accepted, on_delta=delta
+                            )
+            elif (
                 settings.single_task_fast_synthesis
                 and len(tasks) == 1
                 and len(accepted) == 1
@@ -379,8 +434,29 @@ class NestEngine:
         return await self._complete_with_final(latest, content)
 
     def _can_use_direct_fast_path(self, goal: Goal) -> bool:
+        if goal.execution_mode is ExecutionMode.FAST:
+            return callable(getattr(self._queen, "answer_direct", None))
         return callable(getattr(self._queen, "answer_direct", None)) and should_use_direct_fast_path(
             goal, settings=self._settings, available_tools=self._available_tool_names()
+        )
+
+    @staticmethod
+    def _balanced_single_plan(goal: Goal) -> PlanDraft:
+        description = goal.prompt if len(goal.prompt) <= 3900 else goal.prompt[:3880] + "\n...[完整目标见用户消息]"
+        criteria = list(goal.acceptance_criteria)[:8] or [
+            "完整、准确完成用户目标，给出可交付结果，不遗漏关键要求"
+        ]
+        return PlanDraft(
+            summary="BALANCED：单任务本地优先，无云端规划",
+            tasks=[TaskSpec(
+                key="T1",
+                title=goal.title,
+                description=description,
+                acceptance_criteria=criteria,
+                priority=goal.priority,
+                complexity=2,
+                output_format=OutputFormat.MARKDOWN,
+            )],
         )
 
     async def _run_direct_fast_path(self, goal: Goal) -> RunResult:
@@ -491,11 +567,10 @@ class NestEngine:
                         goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
                     )
                     continue
-                await self._emit_status(
-                    goal, LiveStatus.REVIEWING, f"蚁后正在审核：{task.title}", task=task
-                )
                 try:
-                    result = await self._queen.review(goal, task, draft)
+                    result, validator, validator_name = await self._review_draft(
+                        goal=goal, task=task, draft=draft
+                    )
                 except BudgetExceededError as exc:
                     return await self._pause_goal(goal, self._message(exc), stage="验收")
                 except Exception as exc:  # noqa: BLE001
@@ -507,7 +582,6 @@ class NestEngine:
                             "error_code": self._code(exc), "error_message": self._message(exc),
                         }))
                     continue
-                validator, validator_name = ValidatorKind.QUEEN_REVIEW, self._settings.verifier_model
             record = ValidationRecord.from_result(
                 result, goal_id=goal.id, task_id=task.id, run_id=draft.run_id,
                 artifact_id=draft.id, attempt_no=run.attempt_no if run is not None else max(1, task.attempts),
@@ -610,6 +684,9 @@ class NestEngine:
                     route = self._router.select(
                         complexity=task.complexity, allow_cloud=goal.allow_cloud_workers,
                         local_busy=local_busy, cloud_busy=cloud_busy,
+                        prefer_local_wait=goal.execution_mode in {
+                            ExecutionMode.BALANCED, ExecutionMode.DEEP,
+                        },
                     )
                     if route is None:
                         continue
@@ -942,11 +1019,10 @@ class NestEngine:
                                 goal=goal, task=task, run=run, draft=draft, result=plugin_rejection
                             )
                             return
-                        await self._emit_status(
-                            goal, LiveStatus.REVIEWING, f"蚁后正在审核：{task.title}", task=task
-                        )
                         try:
-                            result = await self._queen.review(goal, task, draft)
+                            result, validator, validator_name = await self._review_draft(
+                                goal=goal, task=task, draft=draft
+                            )
                         except BudgetExceededError as exc:
                             self._pause_requests[goal.id] = self._message(exc)
                             await self._tasks.save(task.model_copy(update={
@@ -954,7 +1030,6 @@ class NestEngine:
                                 "error_code": None, "error_message": None,
                             }))
                             return
-                        validator, validator_name = ValidatorKind.QUEEN_REVIEW, self._settings.verifier_model
                 record = ValidationRecord.from_result(
                     result, goal_id=goal.id, task_id=task.id, run_id=run.id, artifact_id=draft.id,
                     attempt_no=run.attempt_no, validator=validator, validator_name=validator_name,
@@ -1065,6 +1140,48 @@ class NestEngine:
                 feedback="请只把合法的 JSON 文本放在 content 字段中（不要用 markdown 代码块包裹），并保持外层 summary/content/memory_notes 结构不变。",
             )
         return None
+
+    async def _review_draft(
+        self, *, goal: Goal, task: Task, draft: Artifact
+    ) -> tuple[ValidationResult, ValidatorKind, str]:
+        """Run the deterministic gate for BALANCED/DEEP, or a legacy Queen review."""
+        settings = self._settings
+        mode = goal.execution_mode
+        use_python_gate = mode in {
+            ExecutionMode.BALANCED, ExecutionMode.DEEP
+        } or not settings.require_llm_review
+        if use_python_gate:
+            assessment = assess_worker_output(goal, task, draft.content, settings)
+            if not assessment.approved:
+                return (
+                    ValidationResult(
+                        approved=False,
+                        score=assessment.score,
+                        issues=assessment.issues,
+                        feedback=assessment.feedback,
+                    ),
+                    ValidatorKind.CONTRACT,
+                    "python_gate",
+                )
+            if not (assessment.needs_cloud_review and settings.require_llm_review):
+                self._log(
+                    "review.python_gate", goal=goal, task=task,
+                    run=None, extra={"score": assessment.score},
+                )
+                return (
+                    ValidationResult(
+                        approved=True,
+                        score=assessment.score,
+                        feedback=assessment.feedback,
+                    ),
+                    ValidatorKind.CONTRACT,
+                    "python_gate",
+                )
+        await self._emit_status(
+            goal, LiveStatus.REVIEWING, f"蚁后正在审核：{task.title}", task=task
+        )
+        result = await self._queen.review(goal, task, draft)
+        return result, ValidatorKind.QUEEN_REVIEW, settings.verifier_model
 
     async def _apply_validation(
         self, *, goal: Goal, task: Task, run: TaskRun | None, draft: Artifact,

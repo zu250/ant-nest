@@ -383,6 +383,46 @@ async def test_manager_rejects_exceeded_usd_budget_before_provider_call(tmp_path
         await db.close()
 
 
+async def test_manager_enforces_cloud_api_call_budget_and_tracks_local_separately(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    pricing = PricingTable.from_dict(_pricing_data())
+    db = Database(":memory:")
+    await db.initialize()
+    try:
+        goal = await GoalRepository(db).create(
+            Goal(prompt="API 预算", title="API 预算", api_call_budget=1)
+        )
+        provider = ScriptedProvider("deepseek", [_response(), _response()])
+        calls = LLMCallRepository(db)
+        manager = BudgetManager(settings, db, pricing=pricing)
+        gateway = _gateway(provider, manager, calls)
+        context = GatewayContext(goal_id=goal.id, purpose=LLMPurpose.QUEEN_PLAN)
+
+        await gateway.complete(_request(), context=context)
+        state = await manager.budget_state(goal.id)
+        assert state.api_calls_used == 1
+        with pytest.raises(BudgetExceededError) as error:
+            await gateway.complete(_request(), context=context)
+        assert error.value.details["scope"] == "api_calls"
+        assert provider.calls == 1
+
+        local_goal = await GoalRepository(db).create(
+            Goal(prompt="本地预算", title="本地预算", api_call_budget=1)
+        )
+        local_provider = ScriptedProvider("ollama", [
+            _response(provider="ollama", model="qwen2.5:3b"),
+            _response(provider="ollama", model="qwen2.5:3b"),
+        ])
+        local_gateway = _gateway(local_provider, manager, calls)
+        local_context = GatewayContext(goal_id=local_goal.id, purpose=LLMPurpose.WORKER_EXECUTE)
+        await local_gateway.complete(_request(), context=local_context)
+        await local_gateway.complete(_request(), context=local_context)
+        assert local_provider.calls == 2
+        assert (await manager.budget_state(local_goal.id)).api_calls_used == 0
+    finally:
+        await db.close()
+
+
 async def test_active_reservation_blocks_token_budget_until_released(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     pricing = PricingTable.from_dict(_pricing_data())

@@ -69,9 +69,7 @@ def evaluate_regression(
     cand = summarize_runs(candidate.get("runs", []))
     failures: list[str] = []
     warnings: list[str] = []
-    for group in ("overall", "simple", "medium", "complex"):
-        if group not in base and group not in cand:
-            continue
+    for group in sorted(set(base) | set(cand)):
         b = base.get(group, {})
         c = cand.get(group, {})
         for metric in ("cloud_tokens", "cloud_input_tokens", "cloud_output_tokens"):

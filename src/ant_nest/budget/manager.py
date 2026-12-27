@@ -29,6 +29,7 @@ from ant_nest.storage import (
     ReservationRepository,
     ReservationStatus,
 )
+from ant_nest.token_stats import is_cloud_provider
 
 REQUEST_OVERHEAD_TOKENS = 16
 MESSAGE_OVERHEAD_TOKENS = 8
@@ -195,6 +196,22 @@ class BudgetManager:
                             "remaining_tokens": remaining_tokens,
                         },
                     )
+            if is_cloud_provider(provider):
+                api_used = await self._api_calls_used(goal.id)
+                api_cap = goal.api_call_budget
+                if api_cap > 0 and api_used >= api_cap:
+                    raise BudgetExceededError(
+                        f"云端 API 调用预算已用尽：已用 {api_used} 次，本目标上限 {api_cap} 次。"
+                        "需要继续时请由用户明确增加 API 调用预算。",
+                        details={
+                            "scope": "api_calls",
+                            "goal_id": goal.id,
+                            "api_call_budget": api_cap,
+                            "api_calls_used": api_used,
+                            "requested_calls": 1,
+                        },
+                    )
+                await self._increment_api_calls(goal.id, api_used, now)
             reservation = BudgetReservation(
                 goal_id=context.goal_id,
                 task_id=context.task_id,
@@ -208,6 +225,24 @@ class BudgetManager:
             )
             await self._reservations.create(reservation)
         return BudgetReservationTicket(self, reservation)
+
+    async def _api_calls_used(self, goal_id: str) -> int:
+        row = await self._db.fetchone(
+            "SELECT used FROM api_call_usage WHERE goal_id = ?", (goal_id,)
+        )
+        return int(row["used"]) if row is not None else 0
+
+    async def _increment_api_calls(self, goal_id: str, used: int, now: datetime) -> None:
+        if used == 0:
+            await self._db.execute(
+                "INSERT INTO api_call_usage (goal_id, used, updated_at) VALUES (?, 1, ?)",
+                (goal_id, now.isoformat()),
+            )
+        else:
+            await self._db.execute(
+                "UPDATE api_call_usage SET used = used + 1, updated_at = ? WHERE goal_id = ?",
+                (now.isoformat(), goal_id),
+            )
 
     async def finalize_reservation(self, reservation_id: str, llm_call_id: str) -> None:
         reservation = await self._reservations.get(reservation_id)
@@ -239,6 +274,7 @@ class BudgetManager:
                 raise NotFoundError(f"目标不存在: {goal_id}")
             calls = await self._llm_calls.list_by_goal(goal_id)
             active = await self._reservations.list_active(goal_id)
+            api_used = await self._api_calls_used(goal_id)
         return BudgetState(
             goal_id=goal_id,
             budget_usd=goal.budget_usd,
@@ -247,6 +283,8 @@ class BudgetManager:
             reserved_usd=sum((item.amount_usd for item in active), Decimal("0")),
             spent_tokens=sum(record.usage.total_tokens for record in calls),
             reserved_tokens=sum(item.amount_tokens for item in active),
+            api_call_budget=goal.api_call_budget,
+            api_calls_used=api_used,
         )
 
 

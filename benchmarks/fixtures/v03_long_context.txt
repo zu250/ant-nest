@@ -1,0 +1,36 @@
+请仔细阅读下面的项目状态材料，并完成三项输出：
+1. 列出 Alpha、Beta、Gamma 三个项目各自的负责人与最新状态；
+2. 说明 Alpha 项目延期的两个直接原因；
+3. 用不超过 120 字给出总体风险摘要。
+只使用材料中的信息，不要编造。
+
+=== OPERATIONS REVIEW MATERIAL — FIXED REFERENCE COPY ===
+This reference copy contains the complete project status material for the weekly operations review. It is a synthetic test document. Dates are in 2027. All status statements below are current as of the Friday review.
+
+Program office notes — cover sheet
+The review covers three internal delivery projects: Alpha, Beta, and Gamma. Each project has one accountable owner and one current status. The color labels mean: Green = on track, Amber = delayed or needs attention, Red = at risk of missing a committed date. The program office asks readers to quote the owner and status exactly as stated in the individual project sections. General discussion earlier in the week does not override the final status recorded in each project section.
+
+ALPHA — Customer Portal Refresh
+Accountable owner: Maya Chen.
+Latest status: Amber — delayed by two weeks against the original customer communication date. The revised target date is April 9, 2027.
+Alpha was originally planned to complete customer acceptance testing on March 26. The team now expects to finish that testing on April 9. Scope is unchanged: the work covers the sign-in page, role-based access rules, and the audit export. The project has four engineers and one designer. The design system upgrade was completed on March 2 and is not on the critical path.
+The two direct causes of the Alpha delay are: (1) the external identity provider delivered the SSO signing certificate late, on March 20 rather than March 6; and (2) two integration tests failed after an API schema change, requiring a regression pass across the account and roles endpoints. The team confirmed that staffing is not the cause and that the vendor invoice dispute is unrelated to the delivery date. The security review is complete. The database migration for Alpha is already finished and should not be cited as an open delay cause. The revised plan keeps the original scope, adds one additional test engineer for the regression pass, and holds the April 9 date as a committed target.
+Weekly detail: Monday, access-rule test data refreshed; Tuesday, SSO certificate arrived; Wednesday, API schema compatibility check found two failing integration tests; Thursday, the team added the extra test engineer and updated the test plan; Friday, customer communication sent with April 9 as the revised target. The owner will report next week whether the integration regression closes on schedule.
+
+BETA — Warehouse Inventory Sync
+Accountable owner: Luis Ortega.
+Latest status: Green — on track for the planned March 18, 2027 release. Beta's acceptance criteria have been met in the staging environment. The remaining work is limited to production runbook review and a scheduled deployment window. No customer-facing delay has been reported. The Beta budget is 12 percent under forecast. The team has five engineers and no open critical defects. A minor documentation action is assigned to the operations analyst, but it does not change the Green status or the release date. Beta does not depend on Alpha for its release. The release readiness review is scheduled for March 15 and the team expects no change to scope. Beta's status should not be confused with the program-level amber discussion in the cover sheet which referred to Alpha and Gamma only.
+Weekly detail: the staging pass rate is 98.6 percent and all failures are known test-fixture issues; the production runbook review is the only remaining gate. The team completed a dry run on Wednesday and recorded no blocking findings. The scheduled deployment window remains March 18 between 02:00 and 04:00. The owner confirmed no additional approvals are needed.
+
+GAMMA — Finance Data Migration
+Accountable owner: Priya Nair.
+Latest status: Red — at risk of missing the planned April 30, 2027 production cutover. The rehearsal on March 19 discovered duplicate customer identifiers across two legacy source systems. A remediation plan is in progress, but the completion date is not yet committed. Gamma depends on Alpha for the shared identity mapping that will be used in the final reconciliation. Until Alpha completes its revised testing, Gamma cannot freeze the mapping specification. Gamma has six engineers and two data analysts. The vendor contract for the extract tool is signed. Privacy review found no new blocking issue. The duplicate identifier issue, not the privacy review, is the reason for the Red status. The program office requests a follow-up estimate at the next review and does not authorize a production cutover while duplicate identifiers remain unresolved.
+Weekly detail: Monday, the legacy extract completed; Tuesday, duplicate identifiers appeared in the reconciliation report; Wednesday, three candidate matching rules were tested and none met the required precision; Thursday, the team opened a joint mapping review with Alpha; Friday, the status was set to Red pending a remediation estimate. The team also noted that the reporting warehouse refresh is scheduled for April 2 and is not part of the Gamma migration release gate. A historical training session in February discussed readiness concerns; it is superseded by the current Friday status.
+
+Cross-project notes
+Alpha and Gamma share the identity mapping workstream. Beta has no shared release dependency with either project. The program office keeps a single risk register; the current entry for Gamma says the duplicate customer identifier issue remains open. The current entry for Alpha says the two failing integration tests and the late SSO certificate are the direct delay causes. The current entry for Beta says no open risk to the March 18 date. Team meetings repeatedly mention a possible reporting warehouse refresh, a design system upgrade, a vendor invoice dispute, and a historical training session; those items are background context and are not the requested direct causes or current risk status.
+
+Definitions used by the review office
+Owner means the single accountable project owner named in that project's section. Status means the latest color label recorded in that project's section, not an earlier meeting draft. Direct cause means one of the two reasons explicitly listed in the Alpha section. Overall risk summary means a short statement that reflects the current statuses and the shared dependency; it must stay within the requested 120-Chinese-character limit. Readers should answer only the three requested items and should not infer external facts beyond this document.
+
+END OF FIXED REFERENCE COPY

@@ -427,7 +427,7 @@ async def test_worker_executes_requested_tool_and_feeds_result_back(tmp_path: Pa
     assert first.tool_choice == "auto"
     assert first.response_format.value == "json_object"
     assert first.json_schema == WORKER_OUTPUT_SCHEMA
-    assert "本次只可使用这些工具：echo" in (first.messages[0].content or "")
+    assert "## 可用工具\necho" in (first.messages[1].content or "")
     assert [tool.name for tool in second.tools] == ["echo"]
     assert len(second.messages) == 4
     assert second.messages[2].role.value == "assistant"

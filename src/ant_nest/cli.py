@@ -41,7 +41,7 @@ from ant_nest.providers.queues import ModelRequestGate
 from ant_nest.providers.router import ModelRouter
 from ant_nest.queen import Queen
 from ant_nest.resources import ResourceGuard
-from ant_nest.schemas import Goal, GoalCreate, GoalStatus, LLMCallRecord, RouteTier
+from ant_nest.schemas import ExecutionMode, Goal, GoalCreate, GoalStatus, LLMCallRecord, RouteTier
 from ant_nest.storage import (
     ArtifactRepository,
     Database,
@@ -507,6 +507,8 @@ async def _run_goal(settings: Settings, args: argparse.Namespace) -> int:
             budget_usd=args.budget_usd,
             token_budget=args.token_budget,
             allow_cloud_workers=False if args.no_cloud_workers else None,
+            execution_mode=getattr(args, "mode", None),
+            api_call_budget=getattr(args, "api_call_budget", None),
         )
         await runtime.start_local_warmup(settings, goal_create)
         result = await runtime.engine.run_goal(goal_create)
@@ -548,6 +550,8 @@ async def _resume_goal_command(settings: Settings, args: argparse.Namespace) -> 
             add_budget_tokens=args.add_budget_tokens if args.add_budget_tokens is not None else 0,
             set_budget_usd=Decimal("0") if args.usd_unlimited else None,
             set_token_budget=0 if args.tokens_unlimited else None,
+            add_api_calls=getattr(args, "add_api_calls", 0) or 0,
+            set_api_call_budget=0 if getattr(args, "api_calls_unlimited", False) else None,
         )
         records = await runtime.llm_calls.list_by_goal(result.goal.id)
         if renderer is not None:
@@ -805,6 +809,13 @@ def _non_negative_int(raw: str) -> int:
     return value
 
 
+def _execution_mode_arg(raw: str) -> ExecutionMode:
+    try:
+        return ExecutionMode(raw.strip().lower())
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("模式必须是 fast、balanced、deep 或 legacy") from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ant-nest",
@@ -836,6 +847,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--stream", action=argparse.BooleanOptionalAction, default=None,
         help="流式输出最终答案与阶段状态；--no-stream 关闭（默认仅在交互终端自动开启）",
     )
+    run_parser.add_argument(
+        "--mode", type=_execution_mode_arg, default=None,
+        help="执行模式：fast / balanced / deep / legacy（默认取 ANT_EXECUTION_MODE）",
+    )
+    run_parser.add_argument(
+        "--api-call-budget", type=_non_negative_int, default=None, metavar="N",
+        help="本目标云端 API 尝试次数硬上限（0=不限；默认按模式）",
+    )
     resume_parser = subparsers.add_parser("resume", help="恢复暂停或中断的目标")
     resume_parser.add_argument("goal_id", help="目标 ID")
     usd_group = resume_parser.add_mutually_exclusive_group()
@@ -847,6 +866,15 @@ def build_parser() -> argparse.ArgumentParser:
     resume_parser.add_argument(
         "--stream", action=argparse.BooleanOptionalAction, default=None,
         help="流式输出最终答案与阶段状态；--no-stream 关闭（默认仅在交互终端自动开启）",
+    )
+    api_calls_group = resume_parser.add_mutually_exclusive_group()
+    api_calls_group.add_argument(
+        "--add-api-calls", type=_non_negative_int, metavar="N", default=0,
+        help="用户明确追加云端 API 尝试次数预算",
+    )
+    api_calls_group.add_argument(
+        "--api-calls-unlimited", action="store_true",
+        help="用户明确取消本目标的云端 API 调用次数上限",
     )
     status_parser = subparsers.add_parser("status", help="查看目标状态、预算与任务进度")
     status_parser.add_argument("goal_id", nargs="?", help="目标 ID；省略时列出最近目标")
@@ -862,6 +890,9 @@ def build_parser() -> argparse.ArgumentParser:
     perf_parser = subparsers.add_parser("perf", help="查看目标性能账本（不调用模型）")
     perf_parser.add_argument("goal_id", help="目标 ID")
     perf_parser.add_argument("--json", action="store_true", help="以 JSON 输出")
+    usage_parser = subparsers.add_parser("usage", help="按用途/Provider 查看 API Token 统计（不调用模型）")
+    usage_parser.add_argument("goal_id", help="目标 ID")
+    usage_parser.add_argument("--json", action="store_true", help="以 JSON 输出")
     subparsers.add_parser("version", help="显示版本")
     return parser
 
@@ -915,7 +946,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "doctor":
         return run_doctor(settings)
-    if args.command in {"run", "resume", "status", "cancel", "export", "perf"}:
+    if args.command in {"run", "resume", "status", "cancel", "export", "perf", "usage"}:
         try:
             if args.command == "run":
                 return asyncio.run(_run_goal(settings, args))
@@ -925,7 +956,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return asyncio.run(_status_command(settings, args.goal_id, args.limit))
             if args.command == "export":
                 return asyncio.run(_export_command(settings, args))
-            if args.command == "perf":
+            if args.command in {"perf", "usage"}:
                 return asyncio.run(_perf_command(settings, args.goal_id, args.json))
             return asyncio.run(_cancel_command(settings, args.goal_id))
         except KeyboardInterrupt:

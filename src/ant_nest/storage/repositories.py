@@ -223,7 +223,8 @@ def _lease_from_row(row: Any) -> EngineLease:
 # ------------------------------------------------------------------ goals
 _GOAL_COLUMNS = (
     "id, prompt, title, constraints_json, acceptance_criteria_json, priority, status, "
-    "budget_usd, token_budget, allow_cloud_workers, plan_version, pause_reason, "
+    "budget_usd, token_budget, allow_cloud_workers, execution_mode, api_call_budget, "
+    "plan_version, pause_reason, "
     "cancel_requested, error_code, error_message, final_artifact_id, created_at, "
     "updated_at, finished_at"
 )
@@ -241,6 +242,8 @@ def _goal_insert_params(goal: Goal) -> tuple[Any, ...]:
         str(goal.budget_usd),
         goal.token_budget,
         int(goal.allow_cloud_workers),
+        goal.execution_mode.value,
+        goal.api_call_budget,
         goal.plan_version,
         goal.pause_reason,
         int(goal.cancel_requested),
@@ -302,7 +305,8 @@ class GoalRepository:
         rowcount = await self._db.execute(
             "UPDATE goals SET prompt = ?, title = ?, constraints_json = ?, "
             "acceptance_criteria_json = ?, priority = ?, status = ?, budget_usd = ?, "
-            "token_budget = ?, allow_cloud_workers = ?, plan_version = ?, "
+            "token_budget = ?, allow_cloud_workers = ?, execution_mode = ?, "
+            "api_call_budget = ?, plan_version = ?, "
             "pause_reason = ?, cancel_requested = ?, error_code = ?, error_message = ?, "
             "final_artifact_id = ?, updated_at = ?, finished_at = ? WHERE id = ?",
             (
@@ -315,6 +319,8 @@ class GoalRepository:
                 str(goal.budget_usd),
                 goal.token_budget,
                 int(goal.allow_cloud_workers),
+                goal.execution_mode.value,
+                goal.api_call_budget,
                 goal.plan_version,
                 goal.pause_reason,
                 int(goal.cancel_requested),
@@ -953,7 +959,7 @@ _LLM_CALL_COLUMNS = (
     "id, goal_id, task_id, run_id, purpose, status, provider, model, input_tokens, "
     "cached_input_tokens, output_tokens, reasoning_tokens, total_tokens, api_cost_usd, "
     "compute_cost_usd, total_cost_usd, currency, price_snapshot_json, raw_usage_json, "
-    "request_id, started_at, finished_at, duration_ms, error_code, error_message"
+    "request_id, attempt_no, started_at, finished_at, duration_ms, error_code, error_message"
 )
 
 
@@ -979,6 +985,7 @@ def _llm_call_insert_params(record: LLMCallRecord) -> tuple[Any, ...]:
         _json_dump(record.price_snapshot) if record.price_snapshot is not None else None,
         _json_dump(record.raw_usage) if record.raw_usage is not None else None,
         record.request_id,
+        record.attempt_no,
         _ts(record.started_at),
         _ts(record.finished_at),
         record.duration_ms,

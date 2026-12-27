@@ -16,7 +16,12 @@ from typing import Any, Literal, TypeVar
 from pydantic import ValidationError
 
 from ant_nest.config import ReasoningEffort, Settings
-from ant_nest.errors import AntNestError, OutputParseError, PlanValidationError
+from ant_nest.errors import (
+    AntNestError,
+    BudgetExceededError,
+    OutputParseError,
+    PlanValidationError,
+)
 from ant_nest.providers.base import (
     ChatMessage,
     DeltaCallback,
@@ -31,6 +36,7 @@ from ant_nest.schemas import (
     Artifact,
     ArtifactKind,
     ArtifactStatus,
+    ExecutionMode,
     Goal,
     LLMPurpose,
     PlanDraft,
@@ -40,7 +46,7 @@ from ant_nest.schemas import (
 )
 
 T = TypeVar("T")
-_MAX_REPAIR_ECHO_CHARS = 12_000
+_MAX_REPAIR_ECHO_CHARS = 4_000
 
 
 class _StructuredOutputError(Exception):
@@ -100,9 +106,20 @@ class Queen:
         self, goal: Goal, *, available_tools: Sequence[str] = ()
     ) -> PlanDraft:
         """Generate a validated DAG plan for ``goal`` with bounded repair."""
+        max_tasks = self._settings.max_tasks
+        thinking = self._settings.queen_thinking
+        reasoning_effort = self._settings.queen_reasoning_effort
+        max_tokens = self._settings.queen_max_tokens
+        if goal.execution_mode is ExecutionMode.BALANCED:
+            max_tasks = min(max_tasks, self._settings.balanced_plan_max_tasks)
+            thinking = self._settings.balanced_plan_thinking
+            reasoning_effort = "none" if not thinking else reasoning_effort
+            max_tokens = min(max_tokens, self._settings.balanced_plan_max_tokens)
+        elif goal.execution_mode is ExecutionMode.DEEP:
+            max_tasks = min(max_tasks, self._settings.deep_plan_max_tasks)
         system_text, user_text = prompts.build_plan_prompt(
             goal,
-            max_tasks=self._settings.max_tasks,
+            max_tasks=max_tasks,
             available_tools=available_tools,
         )
         context = GatewayContext(goal_id=goal.id, purpose=LLMPurpose.QUEEN_PLAN)
@@ -112,7 +129,7 @@ class Queen:
 
         def parse(data: dict[str, Any]) -> PlanDraft:
             draft = PlanDraft.model_validate(data)
-            validate_plan_limits(draft, max_tasks=self._settings.max_tasks)
+            validate_plan_limits(draft, max_tasks=max_tasks)
             requested = {
                 tool for task in draft.tasks for tool in task.requested_tools
             }
@@ -134,12 +151,12 @@ class Queen:
                 call_purpose=LLMPurpose.QUEEN_PLAN,
                 repair_purpose=LLMPurpose.QUEEN_PLAN_REPAIR,
                 model=self._settings.queen_model,
-                max_tokens=self._settings.queen_max_tokens,
-                thinking=self._settings.queen_thinking,
-                reasoning_effort=self._settings.queen_reasoning_effort,
+                max_tokens=max_tokens,
+                thinking=thinking,
+                reasoning_effort=reasoning_effort,
                 parse=parse,
                 build_repair_prompt=lambda errors: prompts.build_plan_repair_prompt(
-                    errors, max_tasks=self._settings.max_tasks
+                    errors, max_tasks=max_tasks
                 ),
             )
         except _StructuredOutputError as exc:
@@ -167,7 +184,9 @@ class Queen:
             raise ValueError("artifact 不属于该任务或不是 task_output 工件")
 
         system_text, user_text = prompts.build_review_prompt(
-            goal, task, artifact, upstream_context=upstream_context
+            goal, task, artifact, upstream_context=upstream_context,
+            max_artifact_chars=self._settings.review_max_artifact_chars,
+            max_upstream_chars=self._settings.review_max_upstream_chars,
         )
         context = GatewayContext(
             goal_id=goal.id,
@@ -201,6 +220,50 @@ class Queen:
                 details={"errors": exc.errors, "attempts": exc.attempts},
             ) from exc
 
+    async def review_final(self, goal: Goal, content: str) -> ValidationResult:
+        """Critical final check after Python merged a multi-task deliverable."""
+        task = Task(
+            goal_id=goal.id,
+            title="最终交付物审核",
+            description="检查最终合并成果是否完整覆盖用户目标，无关键遗漏、事实冲突或重复内容。",
+            acceptance_criteria=goal.acceptance_criteria or [
+                "覆盖全部用户要求，事实准确、结构清晰、无关键遗漏"
+            ],
+            complexity=5,
+        )
+        artifact = Artifact(
+            goal_id=goal.id, task_id=task.id, run_id="final_review",
+            kind=ArtifactKind.TASK_OUTPUT, title="最终交付物",
+            content=content, status=ArtifactStatus.DRAFT,
+        )
+        system_text, user_text = prompts.build_review_prompt(
+            goal, task, artifact,
+            max_artifact_chars=self._settings.review_max_artifact_chars,
+            max_upstream_chars=self._settings.review_max_upstream_chars,
+        )
+        context = GatewayContext(goal_id=goal.id, purpose=LLMPurpose.QUEEN_REVIEW)
+        try:
+            return await self._complete_structured(
+                initial_messages=[
+                    ChatMessage(role=MessageRole.SYSTEM, content=system_text),
+                    ChatMessage(role=MessageRole.USER, content=user_text),
+                ],
+                context=context,
+                call_purpose=LLMPurpose.QUEEN_REVIEW,
+                repair_purpose=LLMPurpose.QUEEN_REVIEW,
+                model=self._settings.verifier_model,
+                max_tokens=self._settings.verifier_max_tokens,
+                thinking=self._settings.verifier_thinking,
+                reasoning_effort=self._settings.verifier_reasoning_effort,
+                parse=ValidationResult.model_validate,
+                build_repair_prompt=prompts.build_review_repair_prompt,
+            )
+        except _StructuredOutputError as exc:
+            raise OutputParseError(
+                f"最终交付物审核输出在 {exc.attempts} 次尝试后仍不符合契约",
+                details={"errors": exc.errors, "attempts": exc.attempts},
+            ) from exc
+
     async def synthesize(
         self,
         goal: Goal,
@@ -226,7 +289,11 @@ class Queen:
             if task is None or task.goal_id != goal.id:
                 raise ValueError(f"找不到工件 {artifact.id} 对应的目标任务")
 
-        system_text, user_text = prompts.build_synthesis_prompt(goal, tasks, artifacts)
+        system_text, user_text = prompts.build_synthesis_prompt(
+            goal, tasks, artifacts,
+            max_total_chars=self._settings.synthesis_max_total_chars,
+            per_artifact_chars=self._settings.synthesis_per_artifact_chars,
+        )
         context = GatewayContext(
             goal_id=goal.id, purpose=LLMPurpose.QUEEN_SYNTHESIZE
         )
@@ -353,6 +420,8 @@ class Queen:
             try:
                 data = _parse_json_object(response.content)
                 return parse(data)
+            except BudgetExceededError:
+                raise
             except (ValidationError, ValueError, AntNestError) as exc:
                 last_errors = _format_exception_errors(exc)
 

@@ -183,6 +183,15 @@ Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；�
 - **结果缓存**：只缓存已经通过验收的 `WorkerOutput`。键由完整工蚁消息（目标、任务、上游内容、验证反馈）、模型 provider/model、工蚁提示词版本、输出格式、关键参数组成；共享记忆变化另存快照并校验兼容性，新增无关记忆会使缓存失配。相同/高度重复任务命中缓存时跳过工蚁调用和蚁后验收，但计划仍正常执行。
 - **安全边界**：TTL 默认 3600 秒、最多 500 条；含 API Key、密码、令牌、私钥等敏感内容或“最新/实时/今天/新闻/天气/股价”等时效内容的上下文和结果不缓存。`ANT_TASK_CACHE_ENABLED=false` 可完全关闭缓存。
 
+### V0.3 云端 API 成本控制
+
+- 执行模式通过 `--mode fast|balanced|deep` 或 `ANT_EXECUTION_MODE` 选择；默认 `legacy` 保留旧调用结构，便于回滚和 A/B 对比。
+- `FAST`：一次直接回答，不规划、不拆任务、不调用工蚁。`BALANCED`：不调用云端规划，先生成单个本地任务；Python 确定性质量门先审，只有代码/高风险任务才调用 Queen 审核；已验收成果由 Python 合并。`DEEP`：一次精简云端规划，本地工蚁执行，Python 质量门与合并，只对代码/高复杂度任务调用云端审核。
+- 每个目标有独立的云端 API 尝试次数硬上限：`ANT_API_CALL_BUDGET_FAST=1`、`ANT_API_CALL_BUDGET_BALANCED=2`、`ANT_API_CALL_BUDGET_DEEP=3`（0=不限）。重试、规划修复和审核修复同样消耗名额；超限会 pause 并给出 `scope=api_calls`，不会偷偷多调。用户可用 `resume <goal_id> --add-api-calls N` 或 `--api-calls-unlimited` 明确加预算。
+- 规划/验收/综合的上下文预算收紧（`ANT_REVIEW_MAX_ARTIFACT_CHARS`、`ANT_SYNTHESIS_MAX_TOTAL_CHARS` 等）；review/synthesis 使用摘要优先；修复回显和工具结果默认截断；规划与工蚁的 system prompt 保持静态，把动态任务/工具信息后置到 user message 以提高前缀缓存命中。
+- `python -m ant_nest perf <goal_id>` / `usage <goal_id>` 展示按用途/Provider 的调用数、prompt cache hit/miss、输入/输出/总 Token 与实际美元费用；`llm_calls.attempt_no` 标记网关重试。
+- 只读调用审计与真实代码位置见 `docs/API_CALL_AUDIT_V0.3.md`；五类固定任务对照报告见 `docs/V0.3_BENCHMARK_REPORT.md`。
+
 ## DSH 插件
 
 仓库中的 [`dsh-plugin/`](dsh-plugin/README.md) 是一个 Host-only DSH bundle，在当前 DSH 中提供以下工具：
@@ -201,9 +210,10 @@ Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；�
 
 ```powershell
 python -m ant_nest doctor
-python -m ant_nest run "<目标>" [--budget-usd USD] [--token-budget N] [--no-cloud-workers] [--stream]
+python -m ant_nest run "<目标>" [--budget-usd USD] [--token-budget N] [--no-cloud-workers] [--stream] [--mode fast|balanced|deep] [--api-call-budget N]
 python -m ant_nest status [goal_id] [--limit N]
-python -m ant_nest resume <goal_id> [--add-budget-usd USD | --usd-unlimited] [--add-budget-tokens N | --tokens-unlimited]
+python -m ant_nest resume <goal_id> [--add-budget-usd USD | --usd-unlimited] [--add-budget-tokens N | --tokens-unlimited] [--add-api-calls N | --api-calls-unlimited]
+python -m ant_nest usage <goal_id> [--json]
 python -m ant_nest cancel <goal_id>
 python -m ant_nest export <goal_id> [--format md|json] [--output PATH|-]
 python -m ant_nest perf <goal_id> [--json]

@@ -21,6 +21,7 @@ from pydantic import AliasChoices, Field, SecretStr, field_validator, model_vali
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ant_nest.errors import ConfigError
+from ant_nest.schemas.enums import ExecutionMode
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 RoutingMode = Literal[
@@ -73,6 +74,8 @@ class Settings(BaseSettings):
     environment: Literal["dev", "test", "prod"] = "dev"
     data_dir: Path = Path("data")
     pricing_file: Path = Path("config/pricing.json")
+    # Legacy keeps the V0.2 call structure; fast/balanced/deep are opt-in.
+    execution_mode: ExecutionMode = ExecutionMode.LEGACY
 
     # ------------------------------------------------------------------ logging
     log_level: LogLevel = "INFO"
@@ -95,6 +98,15 @@ class Settings(BaseSettings):
     fast_path_max_prompt_chars: int = Field(default=180, ge=1, le=10000)
     fast_path_max_tokens: int = Field(default=2048, ge=1, le=393216)
     streaming_enabled: bool = True
+    # Mode-specific planning budgets (BALANCED/DEEP).
+    balanced_plan_thinking: bool = False
+    balanced_plan_max_tokens: int = Field(default=8192, ge=1, le=393216)
+    balanced_plan_max_tasks: int = Field(default=3, ge=1, le=100)
+    deep_plan_max_tasks: int = Field(default=5, ge=1, le=100)
+    # Deterministic Python review is the default in BALANCED/DEEP; code and
+    # high-complexity tasks may additionally ask the Queen for a review.
+    balanced_cloud_review_complexity: int = Field(default=5, ge=1, le=5)
+    deep_cloud_review_complexity: int = Field(default=4, ge=1, le=5)
 
     # ------------------------------------------------------------------ context / shared memory
     context_summary_first: bool = True
@@ -102,6 +114,11 @@ class Settings(BaseSettings):
     upstream_per_artifact_chars: int = Field(default=6000, ge=500, le=100000)
     upstream_small_content_chars: int = Field(default=1200, ge=100, le=100000)
     worker_memory_max_chars: int = Field(default=8000, ge=500, le=100000)
+    review_max_artifact_chars: int = Field(default=12000, ge=1000, le=200000)
+    review_max_upstream_chars: int = Field(default=4000, ge=500, le=200000)
+    synthesis_max_total_chars: int = Field(default=32000, ge=1000, le=500000)
+    synthesis_per_artifact_chars: int = Field(default=8000, ge=500, le=200000)
+    worker_tool_result_max_chars: int = Field(default=4000, ge=100, le=100000)
     shared_artifact_files_enabled: bool = True
     task_cache_enabled: bool = True
     task_cache_ttl_seconds: int = Field(default=3600, ge=1, le=2592000)
@@ -132,6 +149,11 @@ class Settings(BaseSettings):
     # 0 means "no cap" for both budget fields.
     default_budget_usd: Decimal = Field(default=Decimal("2.00"), ge=0)
     default_token_budget: int = Field(default=0, ge=0)
+    # Per-goal hard caps on actual cloud-provider attempts. 0 = unlimited.
+    api_call_budget_fast: int = Field(default=1, ge=0)
+    api_call_budget_balanced: int = Field(default=2, ge=0)
+    api_call_budget_deep: int = Field(default=3, ge=0)
+    api_call_budget_legacy: int = Field(default=0, ge=0)
 
     # ------------------------------------------------------------------ routing / scheduling
     routing_mode: RoutingMode = "local_first"
@@ -311,6 +333,16 @@ class Settings(BaseSettings):
             )
         return self.deepseek_api_key.get_secret_value()
 
+    def api_call_budget_for_mode(self, mode: ExecutionMode) -> int:
+        """Return the configured per-goal cloud attempt cap for ``mode``."""
+        if mode is ExecutionMode.FAST:
+            return self.api_call_budget_fast
+        if mode is ExecutionMode.BALANCED:
+            return self.api_call_budget_balanced
+        if mode is ExecutionMode.DEEP:
+            return self.api_call_budget_deep
+        return self.api_call_budget_legacy
+
     @property
     def db_path(self) -> Path:
         return self.data_dir / "ant_nest.db"
@@ -356,6 +388,13 @@ class Settings(BaseSettings):
             "single_task_fast_synthesis": self.single_task_fast_synthesis,
             "fast_path_enabled": self.fast_path_enabled,
             "streaming_enabled": self.streaming_enabled,
+            "execution_mode": self.execution_mode.value,
+            "api_call_budgets": {
+                "fast": self.api_call_budget_fast,
+                "balanced": self.api_call_budget_balanced,
+                "deep": self.api_call_budget_deep,
+                "legacy": self.api_call_budget_legacy,
+            },
             "task_cache_enabled": self.task_cache_enabled,
             "context_summary_first": self.context_summary_first,
             "adaptive_concurrency_enabled": self.adaptive_concurrency_enabled,

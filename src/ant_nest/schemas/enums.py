@@ -30,6 +30,15 @@ class TaskStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class ExecutionMode(StrEnum):
+    """Execution/cost profile. Legacy keeps the V0.2 call structure."""
+
+    LEGACY = "legacy"
+    FAST = "fast"
+    BALANCED = "balanced"
+    DEEP = "deep"
+
+
 class RunStatus(StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"

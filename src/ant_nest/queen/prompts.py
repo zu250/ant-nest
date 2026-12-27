@@ -101,14 +101,14 @@ def build_plan_prompt(
     tools = list(dict.fromkeys(tool.strip() for tool in available_tools if tool.strip()))
     tool_text = ", ".join(tools) if tools else "无"
     rules = [
-        f"顶层只能包含 summary 与 tasks；tasks 数量必须为 1 到 {max_tasks}。",
+        "顶层只能包含 summary 与 tasks；tasks 数量必须在用户消息指定的最大任务数以内且至少为 1。",
         "每个任务只能包含 key、title、description、acceptance_criteria、priority、"
         "complexity、depends_on、output_format、requested_tools，禁止额外字段。",
         "key 必须以字母开头，仅含字母、数字、下划线、连字符，最长 32 个字符，且计划内唯一；"
         "depends_on 只能引用本计划内的 key，不能自依赖，整个依赖图必须无环。",
         "acceptance_criteria 至少 1 条、最多 8 条，必须具体且可检查；priority 为 0-100 的整数；"
         "complexity 为 1-5 的整数（1 最简单，5 最复杂）；output_format 只能是 markdown、text、json。",
-        f"requested_tools 只能使用可用工具：{tool_text}；没有合适工具时必须为空数组。",
+        "requested_tools 只能使用用户消息中列出的可用工具；没有合适工具时必须为空数组。",
         "任务应原子、互不重叠，能由单个工蚁在一次执行中完成；存在先后依赖时必须写入 depends_on；"
         "不要创建“协调、派发、等待其他工蚁”之类的元任务。",
         "所有任务合起来应完整覆盖用户目标与目标验收标准，不要遗漏也不要重复。",
@@ -155,6 +155,8 @@ def build_review_prompt(
     artifact: Artifact,
     *,
     upstream_context: str = "",
+    max_artifact_chars: int = MAX_REVIEW_ARTIFACT_CHARS,
+    max_upstream_chars: int = MAX_UPSTREAM_CONTEXT_CHARS,
 ) -> tuple[str, str]:
     """Return ``(system, user)`` prompts for independent result review."""
     rules = [
@@ -181,14 +183,14 @@ def build_review_prompt(
     )
     content = _truncate(
         artifact.content,
-        MAX_REVIEW_ARTIFACT_CHARS,
+        max_artifact_chars,
         "\n...[工件内容过长，已截断用于审查]",
     )
     upstream_section = ""
     if upstream_context.strip():
         upstream = _truncate(
             upstream_context.strip(),
-            MAX_UPSTREAM_CONTEXT_CHARS,
+            max_upstream_chars,
             "\n...[上游上下文过长，已截断]",
         )
         upstream_section = (
@@ -228,10 +230,14 @@ def build_synthesis_prompt(
     goal: Goal,
     tasks: Sequence[Task],
     artifacts: Sequence[Artifact],
+    *,
+    max_total_chars: int = MAX_SYNTHESIS_TOTAL_CHARS,
+    per_artifact_chars: int = MAX_SYNTHESIS_PER_ARTIFACT_CHARS,
+    summary_first: bool = True,
 ) -> tuple[str, str]:
     """Return ``(system, user)`` prompts for the final Markdown deliverable."""
     task_by_id = {task.id: task for task in tasks}
-    remaining = MAX_SYNTHESIS_TOTAL_CHARS
+    remaining = max_total_chars
     sections: list[str] = []
     omitted: list[str] = []
 
@@ -255,12 +261,23 @@ def build_synthesis_prompt(
         if remaining <= 0:
             omitted.append(header)
             continue
-        allowance = min(MAX_SYNTHESIS_PER_ARTIFACT_CHARS, remaining)
-        body = _truncate(
-            artifact.content,
-            allowance,
-            "\n...[该成果内容过长，已截断]",
-        )
+        allowance = min(per_artifact_chars, remaining)
+        if summary_first and artifact.summary and len(artifact.content) > 1200:
+            summary = _truncate(
+                artifact.summary.strip(), min(1200, max(200, allowance // 3)), "...(摘要截断)"
+            )
+            prefix = f"摘要：{summary}\n\n正文节选：\n"
+            body = prefix + _truncate(
+                artifact.content,
+                max(0, allowance - len(prefix)),
+                "\n...[该成果内容过长，已截断]",
+            )
+        else:
+            body = _truncate(
+                artifact.content,
+                allowance,
+                "\n...[该成果内容过长，已截断]",
+            )
         remaining -= len(body)
         sections.append(f"{header}\n\n{body}")
 
@@ -308,6 +325,7 @@ def build_direct_answer_prompt(goal: Goal) -> tuple[str, str]:
         f"目标标题：{goal.title}\n\n"
         f"用户问题：\n{goal.prompt}\n\n"
         f"用户约束：\n{_bullets(goal.constraints)}\n\n"
+        f"目标验收标准：\n{_bullets(goal.acceptance_criteria)}\n\n"
         "请直接给出最终答案。"
     )
     return system, user

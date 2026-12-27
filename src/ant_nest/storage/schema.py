@@ -7,7 +7,7 @@ The schema version is tracked with ``PRAGMA user_version``.
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA_V1_SQL = """
 CREATE TABLE IF NOT EXISTS engine_leases (
@@ -253,8 +253,23 @@ CREATE INDEX IF NOT EXISTS idx_task_result_cache_expires
     ON task_result_cache(expires_at);
 """
 
+SCHEMA_V3_SQL = """
+ALTER TABLE goals ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'legacy';
+ALTER TABLE goals ADD COLUMN api_call_budget INTEGER NOT NULL DEFAULT 0
+    CHECK (api_call_budget >= 0);
+ALTER TABLE llm_calls ADD COLUMN attempt_no INTEGER NOT NULL DEFAULT 1
+    CHECK (attempt_no >= 1);
+
+CREATE TABLE IF NOT EXISTS api_call_usage (
+    goal_id TEXT PRIMARY KEY REFERENCES goals(id) ON DELETE CASCADE,
+    used INTEGER NOT NULL DEFAULT 0 CHECK (used >= 0),
+    updated_at TEXT NOT NULL
+);
+"""
+
 # version -> migration SQL script. Append new versions; never edit old migrations.
 MIGRATIONS: dict[int, str] = {
     1: SCHEMA_V1_SQL,
     2: SCHEMA_V2_SQL,
+    3: SCHEMA_V3_SQL,
 }

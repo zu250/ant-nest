@@ -1,0 +1,773 @@
+{
+  "baseline": "v03-baseline-v0.2.0",
+  "candidate": "v03-candidate-v3",
+  "summary": {
+    "baseline": {
+      "overall": {
+        "wall_ms": {
+          "n": 15,
+          "mean": 54073.033,
+          "median": 37868.7,
+          "p95": 138099.01
+        },
+        "ttft_ms": {
+          "n": 15,
+          "mean": 27563.673,
+          "median": 26124.8,
+          "p95": 40708.08
+        },
+        "cloud_calls": {
+          "n": 15,
+          "mean": 5.133,
+          "median": 4.0,
+          "p95": 9.9
+        },
+        "cloud_input_tokens": {
+          "n": 15,
+          "mean": 9160.133,
+          "median": 5474.0,
+          "p95": 18687.7
+        },
+        "cloud_output_tokens": {
+          "n": 15,
+          "mean": 3604.933,
+          "median": 2358.0,
+          "p95": 7417.0
+        },
+        "cloud_tokens": {
+          "n": 15,
+          "mean": 12765.067,
+          "median": 7832.0,
+          "p95": 26003.2
+        },
+        "local_calls": {
+          "n": 15,
+          "mean": 2.467,
+          "median": 3.0,
+          "p95": 5.0
+        },
+        "tasks_planned": {
+          "n": 15,
+          "mean": 2.267,
+          "median": 1.0,
+          "p95": 4.3
+        },
+        "worker_attempts": {
+          "n": 15,
+          "mean": 3.133,
+          "median": 3.0,
+          "p95": 6.0
+        },
+        "max_concurrency": {
+          "n": 15,
+          "mean": 1.6,
+          "median": 1.0,
+          "p95": 3.0
+        },
+        "completion_rate": 0.8667
+      },
+      "qa": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 21640.3,
+          "median": 22714.2,
+          "p95": 23195.88
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 21401.833,
+          "median": 22497.9,
+          "p95": 22940.7
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 3.333,
+          "median": 3.0,
+          "p95": 3.9
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 3973.0,
+          "median": 3604.0,
+          "p95": 4619.2
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 1391.333,
+          "median": 1389.0,
+          "p95": 1522.2
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 5364.333,
+          "median": 5120.0,
+          "p95": 6020.9
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 2.333,
+          "median": 2.0,
+          "p95": 2.9
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 2.333,
+          "median": 2.0,
+          "p95": 2.9
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "completion_rate": 1.0
+      },
+      "text": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 23314.367,
+          "median": 24733.1,
+          "p95": 26339.42
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 23140.467,
+          "median": 24604.4,
+          "p95": 26190.74
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 2.0,
+          "median": 2.0,
+          "p95": 2.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 3094.667,
+          "median": 3091.0,
+          "p95": 3139.6
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 1549.667,
+          "median": 1655.0,
+          "p95": 1808.9
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 4644.333,
+          "median": 4800.0,
+          "p95": 4905.3
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "completion_rate": 1.0
+      },
+      "code": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 41554.133,
+          "median": 37868.7,
+          "p95": 58257.57
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 32366.533,
+          "median": 33425.9,
+          "p95": 37136.6
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 5.0,
+          "median": 4.0,
+          "p95": 8.5
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 6501.333,
+          "median": 5474.0,
+          "p95": 10693.1
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 3020.0,
+          "median": 2358.0,
+          "p95": 4290.3
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 9521.333,
+          "median": 7832.0,
+          "p95": 14983.4
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 3.0,
+          "median": 3.0,
+          "p95": 4.8
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 2.0,
+          "median": 1.0,
+          "p95": 3.7
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 3.333,
+          "median": 3.0,
+          "p95": 5.7
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 1.333,
+          "median": 1.0,
+          "p95": 1.9
+        },
+        "completion_rate": 1.0
+      },
+      "multi_step": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 133202.133,
+          "median": 130313.2,
+          "p95": 153670.63
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 29537.033,
+          "median": 28976.2,
+          "p95": 34548.37
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 8.333,
+          "median": 8.0,
+          "p95": 11.6
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 15195.667,
+          "median": 14504.0,
+          "p95": 21658.1
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 7536.667,
+          "median": 6148.0,
+          "p95": 9955.0
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 22732.333,
+          "median": 20652.0,
+          "p95": 31613.1
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 3.667,
+          "median": 3.0,
+          "p95": 4.8
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 4.333,
+          "median": 4.0,
+          "p95": 4.9
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 5.333,
+          "median": 6.0,
+          "p95": 6.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 2.333,
+          "median": 2.0,
+          "p95": 2.9
+        },
+        "completion_rate": 0.3333
+      },
+      "long_context": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 50654.233,
+          "median": 52245.0,
+          "p95": 54554.22
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 31372.5,
+          "median": 26635.9,
+          "p95": 45935.14
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 7.0,
+          "median": 7.0,
+          "p95": 7.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 17036.0,
+          "median": 17038.0,
+          "p95": 17070.4
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 4527.0,
+          "median": 4503.0,
+          "p95": 5885.4
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 21563.0,
+          "median": 21499.0,
+          "p95": 22919.2
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 2.333,
+          "median": 3.0,
+          "p95": 3.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 3.0,
+          "median": 3.0,
+          "p95": 3.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 3.667,
+          "median": 4.0,
+          "p95": 4.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 2.333,
+          "median": 2.0,
+          "p95": 2.9
+        },
+        "completion_rate": 1.0
+      }
+    },
+    "candidate": {
+      "overall": {
+        "wall_ms": {
+          "n": 15,
+          "mean": 27342.787,
+          "median": 6853.9,
+          "p95": 117659.39
+        },
+        "ttft_ms": {
+          "n": 15,
+          "mean": 11619.293,
+          "median": 3979.0,
+          "p95": 41697.47
+        },
+        "cloud_calls": {
+          "n": 15,
+          "mean": 1.2,
+          "median": 1.0,
+          "p95": 3.0
+        },
+        "cloud_input_tokens": {
+          "n": 15,
+          "mean": 1703.333,
+          "median": 209.0,
+          "p95": 6973.9
+        },
+        "cloud_output_tokens": {
+          "n": 15,
+          "mean": 978.333,
+          "median": 91.0,
+          "p95": 4958.5
+        },
+        "cloud_tokens": {
+          "n": 15,
+          "mean": 2681.667,
+          "median": 300.0,
+          "p95": 11932.4
+        },
+        "local_calls": {
+          "n": 15,
+          "mean": 1.0,
+          "median": 0.0,
+          "p95": 4.0
+        },
+        "tasks_planned": {
+          "n": 15,
+          "mean": 1.0,
+          "median": 0.0,
+          "p95": 4.0
+        },
+        "worker_attempts": {
+          "n": 15,
+          "mean": 1.0,
+          "median": 0.0,
+          "p95": 4.0
+        },
+        "max_concurrency": {
+          "n": 15,
+          "mean": 0.4,
+          "median": 0.0,
+          "p95": 1.0
+        },
+        "completion_rate": 1.0
+      },
+      "qa": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 5847.3,
+          "median": 5072.7,
+          "p95": 7387.32
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 3846.733,
+          "median": 3803.9,
+          "p95": 3961.49
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 153.0,
+          "median": 153.0,
+          "p95": 153.0
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 58.333,
+          "median": 58.0,
+          "p95": 60.7
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 211.333,
+          "median": 211.0,
+          "p95": 213.7
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "completion_rate": 1.0
+      },
+      "text": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 10045.5,
+          "median": 6853.9,
+          "p95": 15487.51
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 9837.367,
+          "median": 6663.2,
+          "p95": 15367.37
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "completion_rate": 1.0
+      },
+      "code": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 5328.167,
+          "median": 4563.1,
+          "p95": 6631.3
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 3858.3,
+          "median": 3907.7,
+          "p95": 3920.93
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 209.0,
+          "median": 209.0,
+          "p95": 209.0
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 89.0,
+          "median": 91.0,
+          "p95": 95.5
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 298.0,
+          "median": 300.0,
+          "p95": 304.5
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "completion_rate": 1.0
+      },
+      "multi_step": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 109054.033,
+          "median": 112875.5,
+          "p95": 127227.17
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 36685.967,
+          "median": 39030.5,
+          "p95": 47031.41
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 3.0,
+          "median": 3.0,
+          "p95": 3.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 6668.667,
+          "median": 6538.0,
+          "p95": 7845.7
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 4527.667,
+          "median": 4717.0,
+          "p95": 5441.5
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 11196.333,
+          "median": 11255.0,
+          "p95": 13287.2
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 4.0,
+          "median": 4.0,
+          "p95": 4.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 4.0,
+          "median": 4.0,
+          "p95": 4.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 4.0,
+          "median": 4.0,
+          "p95": 4.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "completion_rate": 1.0
+      },
+      "long_context": {
+        "wall_ms": {
+          "n": 3,
+          "mean": 6438.933,
+          "median": 6091.1,
+          "p95": 7045.91
+        },
+        "ttft_ms": {
+          "n": 3,
+          "mean": 3868.1,
+          "median": 3812.5,
+          "p95": 4078.9
+        },
+        "cloud_calls": {
+          "n": 3,
+          "mean": 1.0,
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "cloud_input_tokens": {
+          "n": 3,
+          "mean": 1486.0,
+          "median": 1486.0,
+          "p95": 1486.0
+        },
+        "cloud_output_tokens": {
+          "n": 3,
+          "mean": 216.667,
+          "median": 214.0,
+          "p95": 230.2
+        },
+        "cloud_tokens": {
+          "n": 3,
+          "mean": 1702.667,
+          "median": 1700.0,
+          "p95": 1716.2
+        },
+        "local_calls": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "tasks_planned": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_attempts": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "max_concurrency": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "completion_rate": 1.0
+      }
+    }
+  },
+  "guard": {
+    "passed": true,
+    "failures": [],
+    "warnings": [
+      "multi_step.local_calls.mean increased: 4.0 > 3.667"
+    ]
+  }
+}

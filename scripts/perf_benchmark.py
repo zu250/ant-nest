@@ -18,6 +18,7 @@ import threading
 import time
 import urllib.request
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,22 @@ def _preload(ollama_url: str, model: str) -> float:
     with urllib.request.urlopen(request, timeout=180) as response:
         response.read()
     return time.perf_counter() - started
+
+
+def _unload(ollama_url: str, model: str) -> None:
+    """Best-effort request to evict the model before a cold-start repeat."""
+    payload = json.dumps({
+        "model": model, "prompt": "", "stream": False, "keep_alive": 0,
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        ollama_url.rstrip("/") + "/api/generate", data=payload,
+        headers={"Content-Type": "application/json"}, method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            response.read()
+    except Exception:
+        pass
 
 
 def _read_stream(stream: Any, start: float) -> tuple[bytearray, float | None]:
@@ -163,9 +180,20 @@ def _collect_db(db_path: Path) -> dict[str, Any]:
         ).fetchone()
         cloud = [c for c in calls if c["provider"] == "deepseek"]
         local = [c for c in calls if c["provider"] == "ollama"]
+        goal_columns = {row[1] for row in con.execute("PRAGMA table_info(goals)")}
+        tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        api_usage = (
+            con.execute(
+                "SELECT used FROM api_call_usage WHERE goal_id = ?", (goal["id"],)
+            ).fetchone()
+            if "api_call_usage" in tables else None
+        )
         return {
             "goal_id": goal["id"],
             "status": goal["status"],
+            "execution_mode": goal["execution_mode"] if "execution_mode" in goal_columns else None,
+            "api_call_budget": goal["api_call_budget"] if "api_call_budget" in goal_columns else None,
+            "api_calls_used": int(api_usage["used"]) if api_usage is not None else 0,
             "goal_ms": round(
                 max(0.0, (
                     datetime.fromisoformat(goal["finished_at"].replace("Z", "+00:00"))
@@ -178,7 +206,13 @@ def _collect_db(db_path: Path) -> dict[str, Any]:
             "cloud_input_tokens": sum(int(c["input_tokens"] or 0) for c in cloud),
             "cloud_output_tokens": sum(int(c["output_tokens"] or 0) for c in cloud),
             "cloud_cached_input_tokens": sum(int(c["cached_input_tokens"] or 0) for c in cloud),
+            "cloud_cache_miss_input_tokens": sum(
+                int(c["input_tokens"] or 0) - int(c["cached_input_tokens"] or 0) for c in cloud
+            ),
             "cloud_reasoning_tokens": sum(int(c["reasoning_tokens"] or 0) for c in cloud),
+            "cloud_api_cost_usd": str(sum(
+                (Decimal(str(c["api_cost_usd"] or "0")) for c in cloud), Decimal("0")
+            )),
             "local_calls": len(local),
             "local_input_tokens": sum(int(c["input_tokens"] or 0) for c in local),
             "local_output_tokens": sum(int(c["output_tokens"] or 0) for c in local),
@@ -207,21 +241,34 @@ def run_suite(args: argparse.Namespace) -> dict[str, Any]:
         "tasks": tasks,
         "repeats": args.repeats,
         "preload_s": None,
+        "cold_first_per_task": bool(args.cold_first_per_task),
+        "use_task_modes": bool(args.use_task_modes),
         "runs": [],
     }
     if args.preload:
         report["preload_s"] = round(_preload(args.ollama_url, args.model), 3)
         print(f"preload {args.model}: {report['preload_s']}s", flush=True)
     for task in tasks:
+        prompt = task.get("prompt")
+        if task.get("prompt_file"):
+            prompt = (ROOT / task["prompt_file"]).read_text(encoding="utf-8")
+        if not prompt:
+            raise ValueError(f"task {task.get('id')} has no prompt")
         for repeat in range(1, args.repeats + 1):
+            cold_warm = "warm"
+            if args.cold_first_per_task and repeat == 1:
+                _unload(args.ollama_url, args.model)
+                cold_warm = "cold"
             run_dir = label_dir / task["id"] / f"r{repeat}"
             run_dir.mkdir(parents=True)
             command = [
                 sys.executable, "-m", "ant_nest", "--env-file", str(Path(args.env_file).resolve()),
-                "run", task["prompt"], "--budget-usd", str(args.budget_usd),
+                "run", prompt, "--budget-usd", str(args.budget_usd),
             ]
             if args.stream:
                 command.append("--stream")
+            if args.use_task_modes and task.get("mode"):
+                command.extend(["--mode", task["mode"]])
             env = os.environ.copy()
             env["PYTHONPATH"] = str(Path(args.code_root).resolve() / "src")
             env["ANT_DATA_DIR"] = str(run_dir)
@@ -253,6 +300,7 @@ def run_suite(args: argparse.Namespace) -> dict[str, Any]:
             ok = proc.returncode == 0 and db_metrics.get("status") == "completed"
             run = {
                 "task_id": task["id"], "category": task["category"], "repeat": repeat,
+                "cold_warm": cold_warm, "mode": task.get("mode") if args.use_task_modes else None,
                 "ok": ok, "returncode": proc.returncode, "error": None,
                 "wall_ms": round(wall_s * 1000, 1),
                 "ttft_ms": round(first_stdout * 1000, 1) if first_stdout is not None else None,
@@ -263,7 +311,7 @@ def run_suite(args: argparse.Namespace) -> dict[str, Any]:
                 run["error"] = (stderr_data or stdout_data).decode("utf-8", errors="replace")[-800:]
             report["runs"].append(run)
             print(
-                f"{args.label} {task['id']} r{repeat} ok={ok} wall={run['wall_ms']}ms "
+                f"{args.label} {task['id']} r{repeat} {cold_warm} ok={ok} wall={run['wall_ms']}ms "
                 f"ttft={run['ttft_ms']}ms cloud_in={run.get('cloud_input_tokens')} "
                 f"cloud_out={run.get('cloud_output_tokens')} calls={run.get('cloud_calls')} "
                 f"local={run.get('local_calls')}",
@@ -335,6 +383,8 @@ def main() -> int:
     run.add_argument("--repeats", type=int, default=3)
     run.add_argument("--budget-usd", type=float, default=1.0)
     run.add_argument("--stream", action="store_true")
+    run.add_argument("--use-task-modes", action="store_true")
+    run.add_argument("--cold-first-per-task", action="store_true")
     run.add_argument("--preload", action="store_true")
     run.add_argument("--model", default="qwen2.5:3b")
     run.add_argument("--ollama-url", default="http://127.0.0.1:11434")

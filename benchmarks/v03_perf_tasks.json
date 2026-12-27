@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "qa_water",
+      "category": "qa",
+      "mode": "fast",
+      "prompt": "海水为什么是咸的？请用三句话简要说明。",
+      "quality_rubric": ["三句话", "说明盐分来源与蒸发浓缩", "事实准确"]
+    },
+    {
+      "id": "text_distill",
+      "category": "text",
+      "mode": "balanced",
+      "prompt": "请把下面这段杂乱的项目周会记录整理成结构化 Markdown 纪要，保留所有决定、负责人和截止日期，不要添加原记录没有的信息。\n\n周三项目周会：小李负责在1月10日前完成登录页改版；小王需要在1月8日前补齐接口文档。大家决定先冻结需求，下周只修复阻塞发布的缺陷。测试团队由小陈负责，1月12日前给出回归测试结果。另：发布窗口暂定1月15日，若回归不通过则顺延；市场部小周负责1月11日前更新发布说明。登录页的配色方案还未定，等设计评审后决定。",
+      "quality_rubric": ["保留全部负责人/日期/决定", "结构化 Markdown", "无添加事实"]
+    },
+    {
+      "id": "code_slug",
+      "category": "code",
+      "mode": "fast",
+      "prompt": "请用 Python 写一个函数 is_even(n)，返回 True 当 n 是偶数，否则返回 False。请在同一代码块中给出一个示例和至少三个断言测试，确保可直接运行。",
+      "quality_rubric": ["函数可运行", "奇偶判断正确", "至少三个有效断言", "有示例"]
+    },
+    {
+      "id": "multi_energy_plan",
+      "category": "multi_step",
+      "mode": "deep",
+      "prompt": "请完成一份面向社区的小型节能改造方案，按以下步骤交付：\n1. 列出家庭节电的三个主要措施，并说明每项的实施成本与预计节省；\n2. 给出一个 7 天执行清单；\n3. 说明如何验证节能效果，并列出至少两个注意事项。\n最终请合并成一份完整报告，明确假设条件。",
+      "quality_rubric": ["三个措施均有成本与节省", "7天清单", "效果验证与两个注意事项", "假设条件"]
+    },
+    {
+      "id": "long_context",
+      "category": "long_context",
+      "mode": "fast",
+      "prompt_file": "benchmarks/fixtures/v03_long_context.txt",
+      "quality_rubric": ["三个项目负责人和状态正确", "Alpha 两个延期原因", "120字内风险摘要", "无材料外信息"]
+    }
+  ]
+}
