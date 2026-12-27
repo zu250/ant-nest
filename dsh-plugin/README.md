@@ -1,6 +1,6 @@
-# dsh-plugin-ant-nest
+# 鱼群（dsh-plugin-ant-nest）
 
-DSH Host-only bundle exposing the local [ANT NEST](../README.md) engine as model tools.
+DSH Host-only bundle **鱼群 / Fish School** exposing the local [ANT NEST](../README.md) engine as model tools. The package name and all `ant_nest_*` tool names stay unchanged for compatibility.
 
 ## Tools
 

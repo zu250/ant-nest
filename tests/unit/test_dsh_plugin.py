@@ -12,7 +12,7 @@ PLUGIN = ROOT / "dsh-plugin"
 def test_dsh_bundle_manifest_and_metadata() -> None:
     package = json.loads((PLUGIN / "package.json").read_text(encoding="utf-8"))
     assert package["name"] == "dsh-plugin-ant-nest"
-    assert package["version"] == "0.3.0"
+    assert package["version"] == "0.3.1"
     assert package["type"] == "module"
     assert package["exports"]["."] == "./index.js"
     assert package["dsh"]["bundle"]["patch"] == "./cordis.patch.yml"
@@ -27,12 +27,15 @@ def test_dsh_bundle_manifest_and_metadata() -> None:
 
     for locale in ("en.json", "zh.json"):
         meta = json.loads((PLUGIN / "locale" / locale).read_text(encoding="utf-8"))["meta"]
-        assert meta["title"]
+        assert meta["title"] == "鱼群"
         assert meta["description"]
         assert "ant_nest_run" in meta["description"]
 
     icon = (PLUGIN / "icon.svg").read_text(encoding="utf-8")
     assert icon.lstrip().startswith("<svg")
+    assert "#4D6BFE" not in icon or "#2E7BFF" in icon
+    assert "<use href=\"#fish\"" in icon
+    assert "<image" not in icon and "href=\"http" not in icon and "href=\"https" not in icon
     assert (PLUGIN / "README.md").is_file()
 
 

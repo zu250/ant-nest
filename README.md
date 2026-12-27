@@ -192,9 +192,9 @@ Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；�
 - `python -m ant_nest perf <goal_id>` / `usage <goal_id>` 展示按用途/Provider 的调用数、prompt cache hit/miss、输入/输出/总 Token 与实际美元费用；`llm_calls.attempt_no` 标记网关重试。
 - 只读调用审计与真实代码位置见 `docs/API_CALL_AUDIT_V0.3.md`；五类固定任务对照报告见 `docs/V0.3_BENCHMARK_REPORT.md`。
 
-## DSH 插件
+## DSH 插件：鱼群
 
-仓库中的 [`dsh-plugin/`](dsh-plugin/README.md) 是一个 Host-only DSH bundle，在当前 DSH 中提供以下工具：
+仓库中的 [`dsh-plugin/`](dsh-plugin/README.md) 是 **鱼群（Fish School）**：一个 Host-only DSH bundle。显示名为「鱼群」，使用原创蓝色鲸鱼群图标；包名 `dsh-plugin-ant-nest` 与 `ant_nest_*` 工具名保持不变。在当前 DSH 中提供以下工具：
 
 | 工具 | 作用 |
 |---|---|
@@ -350,7 +350,7 @@ python scripts/perf_benchmark.py compare \
 - 模型调用可能产生真实费用。默认美元预算为 `$2.00`；请按需调整 `--budget-usd`。
 - 本机 4GB 显存环境下一次只常驻一个 3B 模型（`OLLAMA_MAX_LOADED_MODELS=1`）；本地资源不足会回退云端或等待。
 - Ollama/DeepSeek 模型名、价格与上下文限制会随服务变化；预算与上下文参数请按实际账户和硬件调整。
-- 本项目当前版本为 `0.3.0`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
+- 本项目当前版本为 `0.3.1`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
 
 ## 许可证
 
