@@ -49,7 +49,7 @@ DeepSeek 蚁后：分析 → 生成带依赖的任务 DAG
 ## 快速开始
 
 ```powershell
-git clone https://gitee.com/zu250/ant-nest.git
+git clone https://github.com/zu250/ant-nest.git
 cd ant-nest
 ```
 
@@ -350,7 +350,7 @@ python scripts/perf_benchmark.py compare \
 - 模型调用可能产生真实费用。默认美元预算为 `$2.00`；请按需调整 `--budget-usd`。
 - 本机 4GB 显存环境下一次只常驻一个 3B 模型（`OLLAMA_MAX_LOADED_MODELS=1`）；本地资源不足会回退云端或等待。
 - Ollama/DeepSeek 模型名、价格与上下文限制会随服务变化；预算与上下文参数请按实际账户和硬件调整。
-- 本项目当前版本为 `0.1.0`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
+- 本项目当前版本为 `0.3.0`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
 
 ## 许可证
 
