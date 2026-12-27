@@ -198,11 +198,12 @@ Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；�
 
 | 工具 | 作用 |
 |---|---|
-| `ant_nest_run` | 运行一个目标并等待完成；可传 `budget_usd`、`token_budget`、`no_cloud_workers` |
+| `ant_nest_run` | 运行一个目标并等待完成；V0.3 可传 `mode`（fast/balanced/deep/legacy）、`budget_usd`、`token_budget`、`api_call_budget`、`no_cloud_workers` |
 | `ant_nest_demo` | 运行固定假响应的离线演示（无需 API Key） |
 | `ant_nest_status` | 查看最近目标或指定目标的状态、预算与任务 |
 | `ant_nest_export` | 导出 Markdown/JSON 目标报告 |
-| `ant_nest_resume` | 恢复暂停的目标，可追加或取消预算上限 |
+| `ant_nest_resume` | 恢复暂停的目标，可追加或取消美元/Token/API 调用预算上限 |
+| `ant_nest_usage` | 查看指定目标的 V0.3 Token、缓存命中/未命中、实际费用与本地调用统计 |
 
 在 DSH 的 **Plugins → Add plugin** 中选择 `dsh-plugin` 目录，或用插件管理器的 `install_bundle` 安装该本地目录。插件通过项目 `.venv` 运行 `python -m ant_nest`；本地链接安装会自动定位上一级仓库，也可以用 `ANT_NEST_HOME` 或插件配置 `projectRoot` 指向其他 checkout。该插件只提供工具桥接，不包含额外页面。
 

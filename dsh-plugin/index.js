@@ -192,7 +192,8 @@ export function apply(ctx, config = {}) {
     isConcurrencySafe: () => false,
     description:
       '运行一个 ANT NEST 目标并等待完成。蚁后使用 DeepSeek 拆解、验收和综合；工蚁优先用本地 Ollama，回退 DeepSeek 云端。'
-      + '可能产生真实模型费用，可用 budget_usd/token_budget 限制；返回目标 ID、任务进度、最终结果和已记账成本。'
+      + 'V0.3 可用 mode=fast（一次直答）/balanced（本地单任务，必要时云端审核）/deep（精简规划+本地执行+关键最终检查）。'
+      + '可能产生真实模型费用，可用 budget_usd/token_budget/api_call_budget 限制；返回目标 ID、任务进度、最终结果和已记账成本。'
       + '如果返回已暂停（预算），可调用 ant_nest_resume 追加预算后恢复。',
     parameters: {
       type: 'object',
@@ -202,6 +203,8 @@ export function apply(ctx, config = {}) {
         budget_usd: { type: 'number', description: '可选。本次目标的美元预算上限，0 表示不限。' },
         token_budget: { type: 'integer', description: '可选。本次目标的 Token 预算上限，0 表示不限。' },
         no_cloud_workers: { type: 'boolean', description: '可选。为 true 时禁止云端工蚁，只使用本地 Ollama。' },
+        mode: { type: 'string', enum: ['fast', 'balanced', 'deep', 'legacy'], description: '可选。V0.3 执行模式；legacy 保留旧调用结构。' },
+        api_call_budget: { type: 'integer', description: '可选。本目标云端 API 尝试次数硬上限（0=不限；默认按模式 1/2/3）。' },
       },
       required: ['goal'],
     },
@@ -210,10 +213,18 @@ export function apply(ctx, config = {}) {
       const goal = ensureString(args.goal, 'goal');
       const budget = optionalBudget(args.budget_usd, 'budget_usd');
       const tokens = optionalTokens(args.token_budget, 'token_budget');
+      const apiCallBudget = optionalTokens(args.api_call_budget, 'api_call_budget');
       const cliArgs = ['run', goal];
       if (budget !== undefined) cliArgs.push('--budget-usd', String(budget));
       if (tokens !== undefined) cliArgs.push('--token-budget', String(tokens));
       if (args.no_cloud_workers === true) cliArgs.push('--no-cloud-workers');
+      if (args.mode !== undefined) {
+        if (!['fast', 'balanced', 'deep', 'legacy'].includes(args.mode)) {
+          throw new Error('ANT NEST: 参数 mode 只能是 fast、balanced、deep 或 legacy');
+        }
+        cliArgs.push('--mode', args.mode);
+      }
+      if (apiCallBudget !== undefined) cliArgs.push('--api-call-budget', String(apiCallBudget));
       return runGoal(cliArgs, exec, 'ANT NEST 运行');
     },
   };
@@ -304,7 +315,8 @@ export function apply(ctx, config = {}) {
     isConcurrencySafe: () => false,
     description:
       '恢复一个因预算不足而暂停的 ANT NEST 目标。可追加美元/Token 预算、取消预算上限，或在不改预算的情况下继续（用于中断恢复）。'
-      + 'add_budget_usd 与 usd_unlimited 不能同时使用；add_budget_tokens 与 tokens_unlimited 不能同时使用。',
+      + 'add_budget_usd 与 usd_unlimited 不能同时使用；add_budget_tokens 与 tokens_unlimited 不能同时使用；'
+      + 'add_api_calls 与 api_calls_unlimited 不能同时使用。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -314,6 +326,8 @@ export function apply(ctx, config = {}) {
         add_budget_tokens: { type: 'integer', description: '可选。追加的 Token 预算（非负整数）。' },
         usd_unlimited: { type: 'boolean', description: '可选。为 true 时取消美元预算上限。' },
         tokens_unlimited: { type: 'boolean', description: '可选。为 true 时取消 Token 预算上限。' },
+        add_api_calls: { type: 'integer', description: '可选。用户明确追加的云端 API 尝试次数预算（非负整数）。' },
+        api_calls_unlimited: { type: 'boolean', description: '可选。为 true 时取消本目标的云端 API 调用次数上限。' },
       },
       required: ['goal_id'],
     },
@@ -322,22 +336,54 @@ export function apply(ctx, config = {}) {
       const goalId = ensureString(args.goal_id, 'goal_id');
       const addUsd = optionalBudget(args.add_budget_usd, 'add_budget_usd');
       const addTokens = optionalTokens(args.add_budget_tokens, 'add_budget_tokens');
+      const addApiCalls = optionalTokens(args.add_api_calls, 'add_api_calls');
       if (args.usd_unlimited === true && addUsd !== undefined) {
         throw new Error('ANT NEST: add_budget_usd 与 usd_unlimited 不能同时使用');
       }
       if (args.tokens_unlimited === true && addTokens !== undefined) {
         throw new Error('ANT NEST: add_budget_tokens 与 tokens_unlimited 不能同时使用');
       }
+      if (args.api_calls_unlimited === true && addApiCalls !== undefined) {
+        throw new Error('ANT NEST: add_api_calls 与 api_calls_unlimited 不能同时使用');
+      }
       const cliArgs = ['resume', goalId];
       if (addUsd !== undefined) cliArgs.push('--add-budget-usd', String(addUsd));
       if (args.usd_unlimited === true) cliArgs.push('--usd-unlimited');
       if (addTokens !== undefined) cliArgs.push('--add-budget-tokens', String(addTokens));
       if (args.tokens_unlimited === true) cliArgs.push('--tokens-unlimited');
+      if (addApiCalls !== undefined) cliArgs.push('--add-api-calls', String(addApiCalls));
+      if (args.api_calls_unlimited === true) cliArgs.push('--api-calls-unlimited');
       return runGoal(cliArgs, exec, 'ANT NEST 恢复');
     },
   };
 
-  for (const tool of [runTool, demoTool, statusTool, exportTool, resumeTool]) {
+  const usageTool = {
+    name: 'ant_nest_usage',
+    host: HOST,
+    timeoutMs: Math.min(timeoutMs, 120_000),
+    isConcurrencySafe: () => true,
+    description: '查看指定 ANT NEST 目标的 V0.3 Token 统计：按用途/Provider 的云端输入/输出/缓存命中/未命中 Token、实际费用和本地调用；不调用模型。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        goal_id: { type: 'string', description: '要查看用量的 ANT NEST 目标 ID。' },
+        as_json: { type: 'boolean', description: '可选。为 true 时输出 JSON。' },
+      },
+      required: ['goal_id'],
+    },
+    output: OUTPUT,
+    async execute(args, exec) {
+      const goalId = ensureString(args.goal_id, 'goal_id');
+      const cliArgs = ['usage', goalId];
+      if (args.as_json === true) cliArgs.push('--json');
+      const result = await runtime.runCli(cliArgs, exec.signal);
+      if (result.code !== 0) throw new Error(failMessage(result, 'ANT NEST 用量查询'));
+      return outputText(result.stdout, result.stderr);
+    },
+  };
+
+  for (const tool of [runTool, demoTool, statusTool, exportTool, resumeTool, usageTool]) {
     ctx.effect(() => ctx.tools.register(tool));
   }
 }

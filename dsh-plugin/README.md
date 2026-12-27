@@ -6,11 +6,12 @@ DSH Host-only bundle exposing the local [ANT NEST](../README.md) engine as model
 
 | Tool | Purpose |
 |---|---|
-| `ant_nest_run` | Run a goal to completion; optional `budget_usd`, `token_budget`, `no_cloud_workers` |
+| `ant_nest_run` | Run a goal to completion; optional `mode` (`fast`/`balanced`/`deep`/`legacy`), `budget_usd`, `token_budget`, `api_call_budget`, `no_cloud_workers` |
 | `ant_nest_demo` | Run the offline fixed-response demo (`config/demo.env`); no API key or network |
 | `ant_nest_status` | List recent goals or inspect one goal |
 | `ant_nest_export` | Export a goal report as Markdown or JSON under `data/exports` |
-| `ant_nest_resume` | Resume a paused goal, optionally adding USD/token budget or removing caps |
+| `ant_nest_resume` | Resume a paused goal, optionally adding USD/token/API-call budget or removing caps |
+| `ant_nest_usage` | Show V0.3 token/cache/cost statistics for a goal without model calls |
 
 Each call spawns the ANT NEST project's `.venv` Python with `-m ant_nest` in the project root. `ANT_LOG_TO_CONSOLE=false` and `PYTHONUTF8=1` are set for the child process; logs still go to `data/logs`.
 

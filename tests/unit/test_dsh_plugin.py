@@ -12,6 +12,7 @@ PLUGIN = ROOT / "dsh-plugin"
 def test_dsh_bundle_manifest_and_metadata() -> None:
     package = json.loads((PLUGIN / "package.json").read_text(encoding="utf-8"))
     assert package["name"] == "dsh-plugin-ant-nest"
+    assert package["version"] == "0.3.0"
     assert package["type"] == "module"
     assert package["exports"]["."] == "./index.js"
     assert package["dsh"]["bundle"]["patch"] == "./cordis.patch.yml"
@@ -43,9 +44,12 @@ def test_dsh_bundle_exposes_expected_tools() -> None:
         "ant_nest_status",
         "ant_nest_export",
         "ant_nest_resume",
+        "ant_nest_usage",
     ):
         assert f"name: '{tool_name}'" in source
     assert "inject = ['tools']" in source
     assert "ctx.tools.register(tool)" in source
     assert "execFile(" in source
     assert "ANT_LOG_TO_CONSOLE: 'false'" in source
+    assert "'--mode'" in source and "'--api-call-budget'" in source
+    assert "'--add-api-calls'" in source and "'--api-calls-unlimited'" in source

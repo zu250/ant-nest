@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "ANT NEST 蚁群",
-    "description": "在 DSH 中调用本机 ANT NEST 蚁群编排引擎：用一个目标交给 DeepSeek 蚁后规划和验收、Ollama 本地或云端工蚁执行。ant_nest_run 运行目标，ant_nest_demo 跑离线演示，ant_nest_status 查看目标，ant_nest_export 导出报告，ant_nest_resume 恢复预算暂停的目标。需要本机已安装 ANT NEST 项目、Python 环境和 .env 配置。"
+    "description": "在 DSH 中调用本机 ANT NEST 蚁群编排引擎 V0.3：FAST/BALANCED/DEEP 模式、云端 API 硬预算、本地 Ollama 工蚁与 Token 用量统计。ant_nest_run 运行目标，ant_nest_demo 跑离线演示，ant_nest_status 查看目标，ant_nest_export 导出报告，ant_nest_resume 恢复预算暂停的目标，ant_nest_usage 查看缓存/费用。需要本机已安装 ANT NEST 项目、Python 环境和 .env 配置。"
   }
 }

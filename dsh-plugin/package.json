@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-ant-nest",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Call the local ANT NEST ant-colony orchestration engine from DSH: plan, dispatch and validate goals with DeepSeek and Ollama.",
   "license": "MIT",

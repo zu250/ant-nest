@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "ANT NEST",
-    "description": "Delegate a goal to the local ANT NEST ant-colony engine. ant_nest_run plans, dispatches workers (DeepSeek queen + Ollama or cloud workers), validates and returns the final deliverable. ant_nest_demo runs the offline demo, ant_nest_status checks goals, ant_nest_export writes a report, and ant_nest_resume resumes a paused goal. Requires the local ANT NEST project with its Python environment and .env configuration."
+    "description": "Delegate a goal to the local ANT NEST ant-colony engine V0.3 with FAST/BALANCED/DEEP modes, hard cloud API budgets, local Ollama workers and token/cache cost statistics. ant_nest_run runs a goal, ant_nest_demo runs the offline demo, ant_nest_status checks goals, ant_nest_export writes a report, ant_nest_resume resumes a paused goal, and ant_nest_usage shows cache, token and cost details. Requires the local ANT NEST project with its Python environment and .env configuration."
   }
 }
