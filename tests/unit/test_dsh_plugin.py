@@ -12,7 +12,7 @@ PLUGIN = ROOT / "dsh-plugin"
 def test_dsh_bundle_manifest_and_metadata() -> None:
     package = json.loads((PLUGIN / "package.json").read_text(encoding="utf-8"))
     assert package["name"] == "dsh-plugin-ant-nest"
-    assert package["version"] == "0.3.1"
+    assert package["version"] == "0.4.0"
     assert package["type"] == "module"
     assert package["exports"]["."] == "./index.js"
     assert package["dsh"]["bundle"]["patch"] == "./cordis.patch.yml"
@@ -48,6 +48,7 @@ def test_dsh_bundle_exposes_expected_tools() -> None:
         "ant_nest_export",
         "ant_nest_resume",
         "ant_nest_usage",
+        "ant_nest_setup",
     ):
         assert f"name: '{tool_name}'" in source
     assert "inject = ['tools']" in source
@@ -56,3 +57,22 @@ def test_dsh_bundle_exposes_expected_tools() -> None:
     assert "ANT_LOG_TO_CONSOLE: 'false'" in source
     assert "'--mode'" in source and "'--api-call-budget'" in source
     assert "'--add-api-calls'" in source and "'--api-calls-unlimited'" in source
+    assert "args.mode ?? 'fast'" in source
+    assert "ensureBackend" in source
+
+    bootstrap = PLUGIN / "bootstrap.js"
+    assert bootstrap.is_file()
+    bootstrap_source = bootstrap.read_text(encoding="utf-8")
+    assert ".venv" in bootstrap_source and "pip" in bootstrap_source
+    assert ".env.example" in bootstrap_source
+    assert "DEEPSEEK_API_KEY" in bootstrap_source
+
+    root_package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    nested_package = json.loads((PLUGIN / "package.json").read_text(encoding="utf-8"))
+    assert root_package["name"] == "dsh-plugin-ant-nest"
+    assert root_package["version"] == nested_package["version"]
+    assert root_package["exports"]["."] == "./dsh-plugin/index.js"
+    assert root_package["dsh"]["bundle"]["patch"] == "./dsh-plugin/cordis.patch.yml"
+    assert "dsh-plugin" in root_package["files"]
+    assert "src" in root_package["files"]
+    assert ".env.example" in root_package["files"]

@@ -38,7 +38,7 @@ if (Test-Path $zipPath) {
 }
 New-Item -ItemType Directory -Path $staging | Out-Null
 
-$topFiles = @("README.md", "LICENSE", "pyproject.toml", ".env.example", "start.bat")
+$topFiles = @("README.md", "LICENSE", "pyproject.toml", ".env.example", "start.bat", "package.json")
 foreach ($file in $topFiles) {
     $source = Join-Path $projectRoot $file
     if (-not (Test-Path $source -PathType Leaf)) {
@@ -97,5 +97,5 @@ $size = (Get-Item $zipPath).Length
 Write-Host "Release package created: $zipPath"
 Write-Host "Version: $version"
 Write-Host "Size: $size bytes"
-Write-Host "Contents: README.md, LICENSE, pyproject.toml, .env.example, start.bat, config/, plugins/, scripts/, src/, tests/, dsh-plugin/"
+Write-Host "Contents: README.md, LICENSE, pyproject.toml, .env.example, start.bat, package.json, config/, plugins/, scripts/, src/, tests/, dsh-plugin/"
 Write-Host "Excluded: .env, .venv/, data/, dist/, caches, __pycache__, pytest temp directories"

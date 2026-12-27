@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureBackend, inspectSetup } from './bootstrap.js';
 
 export const name = 'ant-nest-dsh';
 export const inject = ['tools'];
@@ -67,7 +68,11 @@ function resolvePython(config, projectRoot) {
 function createRuntime(config) {
   const settings = config ?? {};
   const projectRoot = resolveProject(settings);
-  const pythonPath = resolvePython(settings, projectRoot);
+  const configured = settings.pythonPath ?? process.env.ANT_NEST_PYTHON;
+  const configuredPython = typeof configured === 'string' && configured.trim() !== ''
+    ? (isAbsolute(configured.trim()) ? configured.trim() : resolve(projectRoot, configured.trim()))
+    : undefined;
+  let pythonPath = configuredPython ?? resolvePython(settings, projectRoot);
   const timeoutMs = positiveTimeout(settings.timeoutMs, DEFAULT_TIMEOUT_MS);
   const env = {
     ...process.env,
@@ -75,8 +80,29 @@ function createRuntime(config) {
     // Keep CLI stdout compact for the model. Detailed logs still go to data/logs.
     ANT_LOG_TO_CONSOLE: 'false',
   };
+  let readyPromise;
 
-  function runCli(args, signal) {
+  function ensureReady(signal) {
+    if (!readyPromise) {
+      readyPromise = ensureBackend({
+        projectRoot,
+        configuredPython,
+        timeoutMs,
+        signal,
+        env,
+      }).then((state) => {
+        pythonPath = state.pythonPath;
+        return state;
+      }, (error) => {
+        readyPromise = undefined;
+        throw error;
+      });
+    }
+    return readyPromise;
+  }
+
+  async function runCli(args, signal) {
+    await ensureReady(signal);
     return new Promise((resolvePromise, rejectPromise) => {
       execFile(
         pythonPath,
@@ -114,7 +140,7 @@ function createRuntime(config) {
     });
   }
 
-  return { projectRoot, pythonPath, timeoutMs, runCli };
+  return { projectRoot, get pythonPath() { return pythonPath; }, timeoutMs, runCli, ensureReady };
 }
 
 function clip(text) {
@@ -192,7 +218,8 @@ export function apply(ctx, config = {}) {
     isConcurrencySafe: () => false,
     description:
       '运行一个 ANT NEST 目标并等待完成。蚁后使用 DeepSeek 拆解、验收和综合；工蚁优先用本地 Ollama，回退 DeepSeek 云端。'
-      + 'V0.3 可用 mode=fast（一次直答）/balanced（本地单任务，必要时云端审核）/deep（精简规划+本地执行+关键最终检查）。'
+      + '默认 mode=fast（一次直答，最快上手）；也可用 balanced（本地单任务，必要时云端审核）/deep（精简规划+本地执行+关键最终检查）。'
+      + '未安装 Ollama 时会自动只走 DeepSeek 云端工蚁，不要求本地模型。首次调用会自动创建 Python 环境并准备 .env。'
       + '可能产生真实模型费用，可用 budget_usd/token_budget/api_call_budget 限制；返回目标 ID、任务进度、最终结果和已记账成本。'
       + '如果返回已暂停（预算），可调用 ant_nest_resume 追加预算后恢复。',
     parameters: {
@@ -203,7 +230,7 @@ export function apply(ctx, config = {}) {
         budget_usd: { type: 'number', description: '可选。本次目标的美元预算上限，0 表示不限。' },
         token_budget: { type: 'integer', description: '可选。本次目标的 Token 预算上限，0 表示不限。' },
         no_cloud_workers: { type: 'boolean', description: '可选。为 true 时禁止云端工蚁，只使用本地 Ollama。' },
-        mode: { type: 'string', enum: ['fast', 'balanced', 'deep', 'legacy'], description: '可选。V0.3 执行模式；legacy 保留旧调用结构。' },
+        mode: { type: 'string', enum: ['fast', 'balanced', 'deep', 'legacy'], description: '可选。执行模式，默认 fast；balanced/deep 适合更复杂的任务，legacy 保留旧调用结构。' },
         api_call_budget: { type: 'integer', description: '可选。本目标云端 API 尝试次数硬上限（0=不限；默认按模式 1/2/3）。' },
       },
       required: ['goal'],
@@ -214,16 +241,15 @@ export function apply(ctx, config = {}) {
       const budget = optionalBudget(args.budget_usd, 'budget_usd');
       const tokens = optionalTokens(args.token_budget, 'token_budget');
       const apiCallBudget = optionalTokens(args.api_call_budget, 'api_call_budget');
+      const mode = args.mode ?? 'fast';
       const cliArgs = ['run', goal];
       if (budget !== undefined) cliArgs.push('--budget-usd', String(budget));
       if (tokens !== undefined) cliArgs.push('--token-budget', String(tokens));
       if (args.no_cloud_workers === true) cliArgs.push('--no-cloud-workers');
-      if (args.mode !== undefined) {
-        if (!['fast', 'balanced', 'deep', 'legacy'].includes(args.mode)) {
-          throw new Error('ANT NEST: 参数 mode 只能是 fast、balanced、deep 或 legacy');
-        }
-        cliArgs.push('--mode', args.mode);
+      if (!['fast', 'balanced', 'deep', 'legacy'].includes(mode)) {
+        throw new Error('ANT NEST: 参数 mode 只能是 fast、balanced、deep 或 legacy');
       }
+      cliArgs.push('--mode', mode);
       if (apiCallBudget !== undefined) cliArgs.push('--api-call-budget', String(apiCallBudget));
       return runGoal(cliArgs, exec, 'ANT NEST 运行');
     },
@@ -383,7 +409,57 @@ export function apply(ctx, config = {}) {
     },
   };
 
-  for (const tool of [runTool, demoTool, statusTool, exportTool, resumeTool, usageTool]) {
+  const setupTool = {
+    name: 'ant_nest_setup',
+    host: HOST,
+    timeoutMs,
+    isConcurrencySafe: () => false,
+    description:
+      '鱼群开箱即用向导：首次调用自动创建 .venv、安装 ANT NEST Python 依赖并生成 .env；'
+      + '只读检测 DEEPSEEK_API_KEY 是否已填写（不会读取或回显 Key）。'
+      + 'Ollama 完全可选，未安装时会自动使用云端工蚁。首次安装依赖可能需要几分钟。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+      required: [],
+    },
+    output: OUTPUT,
+    async execute(_args, exec) {
+      let state;
+      try {
+        state = await runtime.ensureReady(exec.signal);
+      } catch (error) {
+        throw new Error(`鱼群初始化失败：${error.message || error}`);
+      }
+      const setup = inspectSetup(runtime.projectRoot);
+      const lines = [
+        '鱼群环境准备状态：',
+        `- Python 后端：${state.pythonPath}${state.bootstrapped ? '（刚刚完成自动安装）' : '（已就绪）'}`,
+        `- 配置文件：${state.envPath}${state.envCreated ? '（已从模板创建）' : ''}`,
+        '- 默认模式：FAST（一次直答）；复杂任务可指定 mode=balanced 或 mode=deep。',
+        '- Ollama 是可选项；未安装时自动使用 DeepSeek 云端工蚁（可能产生 API 费用）。',
+      ];
+      if (!setup.deepseekKeyConfigured) {
+        lines.push(
+          '',
+          '还差最后一步：请用记事本或编辑器打开上面的 .env 文件，把 DEEPSEEK_API_KEY= 后面填上你的 DeepSeek API Key。',
+          '保存后再次调用 ant_nest_setup 验证，或直接调用 ant_nest_run 开始使用。',
+        );
+        return lines.join('\n');
+      }
+      const doctor = await runtime.runCli(['doctor'], exec.signal);
+      lines.push('', '已检测到 DEEPSEEK_API_KEY（值已隐藏）。环境检查：', outputText(doctor.stdout, doctor.stderr));
+      if (doctor.code !== 0) {
+        lines.push('', '环境检查仍有未通过项，请按上面的提示修复后重试 ant_nest_setup。');
+      } else {
+        lines.push('', '环境已就绪。可以调用 ant_nest_run 开始使用。');
+      }
+      return lines.join('\n');
+    },
+  };
+
+  for (const tool of [runTool, demoTool, statusTool, exportTool, resumeTool, usageTool, setupTool]) {
     ctx.effect(() => ctx.tools.register(tool));
   }
 }

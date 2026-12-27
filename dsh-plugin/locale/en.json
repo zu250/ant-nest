@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "鱼群",
-    "description": "Fish School (鱼群) is the DSH plugin for the local ANT NEST engine: FAST/BALANCED/DEEP modes, hard cloud API budgets, local Ollama workers and token/cache cost statistics. ant_nest_run runs a goal, ant_nest_demo runs the offline demo, ant_nest_status checks goals, ant_nest_export writes a report, ant_nest_resume resumes a paused goal, and ant_nest_usage shows cache, token and cost details. Requires the local ANT NEST project with its Python environment and .env configuration."
+    "description": "Fish School (鱼群) is the DSH plugin for the local ANT NEST engine. After installing, call ant_nest_setup: it automatically creates the Python environment, installs dependencies and generates .env; just fill in your DeepSeek API Key. Ollama is optional (cloud workers are used when it is absent). Defaults to FAST direct answers and also supports balanced/deep modes, hard API budgets and token/cache cost statistics via ant_nest_run, ant_nest_demo, ant_nest_status, ant_nest_export, ant_nest_resume and ant_nest_usage."
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-ant-nest",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "鱼群 (Fish School): call the local ANT NEST orchestration engine from DSH with DeepSeek and Ollama.",
   "license": "MIT",
@@ -13,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "bootstrap.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

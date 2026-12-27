@@ -48,12 +48,23 @@ DeepSeek 蚁后：分析 → 生成带依赖的任务 DAG
 
 ## 快速开始
 
+### 方式一：在 DSH 安装鱼群（推荐，最少步骤）
+
+DSH 用户只需准备 **Python 3.11+** 和 **DeepSeek API Key**。Ollama 不是必需项，未安装时会自动使用 DeepSeek 云端工蚁。
+
+1. 在 DSH 的 **Plugins → Add plugin** 安装 GitHub 仓库根目录 `https://github.com/zu250/ant-nest`（或插件管理器执行 `install_bundle` 目标 `github:zu250/ant-nest`）。请安装**仓库根目录**，它会带上 Python 引擎和鱼群插件；不要只下载 `dsh-plugin` 子目录。
+2. 在 DSH 调用 `ant_nest_setup`。首次调用会自动创建 `.venv`、安装 Python 依赖并从模板生成 `.env`，可能需要几分钟。
+3. 按 `ant_nest_setup` 返回的路径打开 `.env`，填写 `DEEPSEEK_API_KEY=你的Key`，保存后再次调用 `ant_nest_setup`。
+4. 直接调用 `ant_nest_run` 开始使用。默认 `mode=fast`（一次直答）；更复杂的任务可指定 `mode=balanced` 或 `mode=deep`。
+
+> 首次安装 Python 依赖需要联网；不会覆盖已有 `.env`。若使用本地 Ollama，可继续看下文「接入 Ollama 本地工蚁（可选）」把它作为免费本地工蚁接入。
+
+### 方式二：本地仓库一键启动（开发者）
+
 ```powershell
 git clone https://github.com/zu250/ant-nest.git
 cd ant-nest
 ```
-
-### 方式一：一键启动（推荐）
 
 ```powershell
 .\start.bat
@@ -73,7 +84,7 @@ DEEPSEEK_API_KEY=你的Key
 
 > 请不要把 `.env` 或真实 Key 提交到仓库。`.env`、`.env.*`（`.env.example` 除外）和 `data/` 已在 `.gitignore` 中排除。
 
-### 方式二：手动安装
+### 方式三：手动安装
 
 ```powershell
 cd ant-nest
@@ -198,14 +209,15 @@ Token 保护：调度仅改变调用时机，不改变工蚁上下文构成；�
 
 | 工具 | 作用 |
 |---|---|
-| `ant_nest_run` | 运行一个目标并等待完成；V0.3 可传 `mode`（fast/balanced/deep/legacy）、`budget_usd`、`token_budget`、`api_call_budget`、`no_cloud_workers` |
+| `ant_nest_setup` | 开箱即用向导：首次自动创建 `.venv`、安装依赖、生成 `.env` 并检测 DeepSeek Key；不读取/回显 Key |
+| `ant_nest_run` | 运行一个目标并等待完成；默认 `mode=fast`，可传 `balanced`/`deep`/`legacy`、`budget_usd`、`token_budget`、`api_call_budget`、`no_cloud_workers` |
 | `ant_nest_demo` | 运行固定假响应的离线演示（无需 API Key） |
 | `ant_nest_status` | 查看最近目标或指定目标的状态、预算与任务 |
 | `ant_nest_export` | 导出 Markdown/JSON 目标报告 |
 | `ant_nest_resume` | 恢复暂停的目标，可追加或取消美元/Token/API 调用预算上限 |
 | `ant_nest_usage` | 查看指定目标的 V0.3 Token、缓存命中/未命中、实际费用与本地调用统计 |
 
-在 DSH 的 **Plugins → Add plugin** 中选择 `dsh-plugin` 目录，或用插件管理器的 `install_bundle` 安装该本地目录。插件通过项目 `.venv` 运行 `python -m ant_nest`；本地链接安装会自动定位上一级仓库，也可以用 `ANT_NEST_HOME` 或插件配置 `projectRoot` 指向其他 checkout。该插件只提供工具桥接，不包含额外页面。
+在 DSH 的 **Plugins → Add plugin** 中安装 GitHub 仓库根目录（或本地克隆后的项目根目录），即可同时获得 `ant_nest_*` 工具与 Python 引擎源码。首次调用自动准备 `.venv`；原先用 `install_bundle` 链接本地 `dsh-plugin` 子目录的方式仍保留兼容。本地仓库开发者也可以设置 `ANT_NEST_HOME` 或插件配置 `projectRoot` 指向其他 checkout。该插件只提供工具桥接，不包含额外页面。
 
 ## 常用命令
 
@@ -350,7 +362,7 @@ python scripts/perf_benchmark.py compare \
 - 模型调用可能产生真实费用。默认美元预算为 `$2.00`；请按需调整 `--budget-usd`。
 - 本机 4GB 显存环境下一次只常驻一个 3B 模型（`OLLAMA_MAX_LOADED_MODELS=1`）；本地资源不足会回退云端或等待。
 - Ollama/DeepSeek 模型名、价格与上下文限制会随服务变化；预算与上下文参数请按实际账户和硬件调整。
-- 本项目当前版本为 `0.3.1`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
+- 本项目当前版本为 `0.4.0`；真实运行已验证 Windows 10 + GTX 1650 Ti 4GB + DeepSeek，其他硬件/服务需自行验证。
 
 ## 许可证
 
